@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>时光序</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-cream min-h-screen flex flex-col">
+    <!-- 主内容区域 -->
+    <main class="flex-1 overflow-y-auto pb-20">
+        <!-- 任务页面 -->
+        <div id="task-page" class="page active">
+            <!-- 艺术风格头部 -->
+            <div class="header-simple">
+                <h1 class="text-2xl font-light tracking-widest">时光序</h1>
+                <p class="text-sm opacity-70 mt-1">有序生活，从这里开始</p>
+            </div>
+
+            <!-- 即将到期倒计时区域 -->
+            <div class="urgent-section" id="urgent-section">
+                <!-- 由JS动态生成 -->
+            </div>
+
+            <!-- 筛选栏 -->
+            <div class="filter-bar">
+                <button class="filter-btn active" data-filter="all">全部</button>
+                <button class="filter-btn" data-filter="today">今日</button>
+                <button class="filter-btn" data-filter="upcoming">即将到期</button>
+                <button class="add-btn" id="add-task-btn">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+
+            <!-- 任务列表 -->
+            <div class="task-list" id="task-list">
+                <!-- 任务项将由JS动态生成 -->
+            </div>
+        </div>
+
+        <!-- 日历页面 -->
+        <div id="calendar-page" class="page">
+            <!-- 简洁头部 -->
+            <div class="header-simple">
+                <h1 class="text-2xl font-light tracking-widest">日历</h1>
+                <p class="text-sm opacity-70 mt-1">查看您的日程安排</p>
+            </div>
+
+            <!-- 月视图日历 -->
+            <div class="calendar-container">
+                <div class="calendar-header-bar">
+                    <button class="nav-btn" id="prev-month">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <span class="month-title" id="month-title"></span>
+                    <button class="nav-btn" id="next-month">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+                <div class="calendar-grid">
+                    <div class="calendar-weekdays">
+                        <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+                    </div>
+                    <div class="calendar-days" id="calendar-days"></div>
+                </div>
+            </div>
+
+            <!-- 重要日期列表 -->
+            <div class="important-dates">
+                <h3 class="section-title">重要日期</h3>
+                <div class="dates-list" id="important-dates-list"></div>
+            </div>
+        </div>
+
+        <!-- 统计页面 -->
+        <div id="stats-page" class="page">
+            <!-- 简洁头部 -->
+            <div class="header-simple">
+                <h1 class="text-2xl font-light tracking-widest">统计</h1>
+                <p class="text-sm opacity-70 mt-1">回顾您的时光轨迹</p>
+            </div>
+
+            <!-- 时间切换 -->
+            <div class="time-tabs">
+                <button class="time-tab active" data-period="daily">日报</button>
+                <button class="time-tab" data-period="weekly">周报</button>
+                <button class="time-tab" data-period="monthly">月报</button>
+                <button class="time-tab" data-period="yearly">年报</button>
+            </div>
+
+            <!-- 完成率进度条 -->
+            <div class="stats-card glass-card">
+                <h3 class="card-title">任务完成率</h3>
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="completion-progress"></div>
+                    </div>
+                    <span class="progress-text" id="completion-text">0%</span>
+                </div>
+            </div>
+
+            <!-- 饼图：任务优先级分布 -->
+            <div class="stats-card glass-card">
+                <h3 class="card-title">任务优先级分布</h3>
+                <div class="chart-container">
+                    <canvas id="priority-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- 完成情况统计 -->
+            <div class="stats-card glass-card">
+                <h3 class="card-title">完成情况</h3>
+                <div class="completion-stats">
+                    <div class="stat-item completed">
+                        <div class="stat-number" id="completed-count">0</div>
+                        <div class="stat-label">已完成</div>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item uncompleted">
+                        <div class="stat-number" id="uncompleted-count">0</div>
+                        <div class="stat-label">未完成</div>
+                    </div>
+                </div>
+                <div class="encouragement" id="encouragement-text"></div>
+            </div>
+        </div>
+
+        <!-- 心情记录页面 -->
+        <div id="mood-page" class="page">
+            <!-- 简洁头部 -->
+            <div class="header-simple">
+                <h1 class="text-2xl font-light tracking-widest">心情</h1>
+                <p class="text-sm opacity-70 mt-1">记录每一天的心情</p>
+            </div>
+
+            <!-- 心情选择 -->
+            <div class="mood-section">
+                <h3 class="section-title">今天的心情</h3>
+                <div class="mood-selector" id="mood-selector">
+                    <button class="mood-btn" data-mood="5"><i class="fas fa-grin"></i></button>
+                    <button class="mood-btn" data-mood="4"><i class="fas fa-smile"></i></button>
+                    <button class="mood-btn" data-mood="3"><i class="fas fa-meh"></i></button>
+                    <button class="mood-btn" data-mood="2"><i class="fas fa-frown"></i></button>
+                    <button class="mood-btn" data-mood="1"><i class="fas fa-sad-tear"></i></button>
+                </div>
+            </div>
+
+            <!-- 心情日记输入 -->
+            <div class="diary-section">
+                <textarea id="mood-note" placeholder="记录今天的心情故事..."></textarea>
+                <button class="save-btn" id="save-mood-btn">保存心情</button>
+            </div>
+
+            <!-- 历史心情记录 -->
+            <div class="mood-history">
+                <h3 class="section-title">心情日记</h3>
+                <div class="history-list" id="mood-history-list"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 底部导航栏 -->
+    <nav class="bottom-nav">
+        <button class="nav-item active" data-page="task-page">
+            <i class="fas fa-list"></i>
+            <span>任务</span>
+        </button>
+        <button class="nav-item" data-page="calendar-page">
+            <i class="fas fa-calendar"></i>
+            <span>日历</span>
+        </button>
+        <button class="nav-item" data-page="stats-page">
+            <i class="fas fa-chart-pie"></i>
+            <span>统计</span>
+        </button>
+        <button class="nav-item" data-page="mood-page">
+            <i class="fas fa-heart"></i>
+            <span>心情</span>
+        </button>
+    </nav>
+
+    <!-- 添加任务弹窗 -->
+    <div id="task-modal" class="modal-overlay">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h3>添加任务</h3>
+                <button class="modal-close" id="close-modal">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>标题</label>
+                    <input type="text" id="task-title" placeholder="输入任务标题">
+                </div>
+                <div class="form-group">
+                    <label>描述</label>
+                    <textarea id="task-description" placeholder="输入任务描述"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>日期</label>
+                        <input type="date" id="task-date">
+                    </div>
+                    <div class="form-group">
+                        <label>时间</label>
+                        <input type="time" id="task-time">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>优先级</label>
+                    <div class="priority-selector">
+                        <button class="priority-btn high" data-priority="high">
+                            <span class="priority-dot"></span>
+                            <span>高</span>
+                        </button>
+                        <button class="priority-btn medium" data-priority="medium">
+                            <span class="priority-dot"></span>
+                            <span>中</span>
+                        </button>
+                        <button class="priority-btn low" data-priority="low">
+                            <span class="priority-dot"></span>
+                            <span>低</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>提醒设置</label>
+                    <div class="reminder-selector">
+                        <select id="reminder-before" class="reminder-select">
+                            <option value="0">不提醒</option>
+                            <option value="1">结束前1小时</option>
+                            <option value="2">结束前2小时</option>
+                            <option value="5">结束前5小时</option>
+                            <option value="24">结束前1天</option>
+                        </select>
+                        <div class="repeat-reminder">
+                            <input type="checkbox" id="reminder-repeat">
+                            <label for="reminder-repeat">重复提醒</label>
+                            <select id="reminder-interval" class="reminder-select" disabled>
+                                <option value="1">每1小时</option>
+                                <option value="2">每2小时</option>
+                                <option value="4">每4小时</option>
+                                <option value="8">每8小时</option>
+                                <option value="12">每12小时</option>
+                                <option value="24">每24小时</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="submit-btn" id="submit-task">保存任务</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 鼓励弹窗 -->
+    <div id="encouragement-modal" class="modal-overlay">
+        <div class="encouragement-content glass-card">
+            <div class="encouragement-icon">🎉</div>
+            <div class="encouragement-title" id="encouragement-title">太棒了！</div>
+            <div class="encouragement-text" id="encouragement-text">你完成了一个任务！</div>
+            <button class="encouragement-btn" id="close-encouragement">继续加油</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

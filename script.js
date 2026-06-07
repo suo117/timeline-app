@@ -1,0 +1,977 @@
+// 时光序 APP 核心功能
+
+// 数据存储管理
+const STORAGE_KEYS = {
+    TASKS: 'timeline_tasks',
+    MOODS: 'timeline_moods'
+};
+
+// 初始化数据
+function initData() {
+    // 初始化任务数据
+    if (!localStorage.getItem(STORAGE_KEYS.TASKS)) {
+        const today = new Date();
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const dayAfter = new Date(today);
+        dayAfter.setDate(dayAfter.getDate() + 2);
+        
+        const initialTasks = [
+            {
+                id: 1,
+                title: '完成项目报告',
+                description: '整理本周工作内容，撰写项目进展报告',
+                date: today.toISOString().split('T')[0],
+                time: '14:00',
+                priority: 'high',
+                completed: false
+            },
+            {
+                id: 2,
+                title: '阅读书籍',
+                description: '阅读《人类简史》第三章',
+                date: today.toISOString().split('T')[0],
+                time: '20:00',
+                priority: 'low',
+                completed: true
+            },
+            {
+                id: 3,
+                title: '健身运动',
+                description: '健身房锻炼1小时',
+                date: tomorrow.toISOString().split('T')[0],
+                time: '08:00',
+                priority: 'medium',
+                completed: false
+            },
+            {
+                id: 4,
+                title: '会议准备',
+                description: '准备下周会议的演示文稿',
+                date: dayAfter.toISOString().split('T')[0],
+                time: '10:00',
+                priority: 'high',
+                completed: false
+            },
+            {
+                id: 5,
+                title: '学习新技能',
+                description: '在线学习Python编程',
+                date: today.toISOString().split('T')[0],
+                time: '19:00',
+                priority: 'medium',
+                completed: false
+            }
+        ];
+        localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(initialTasks));
+    }
+    
+    // 初始化心情数据
+    if (!localStorage.getItem(STORAGE_KEYS.MOODS)) {
+        const initialMoods = [
+            {
+                id: 1,
+                mood: 4,
+                note: '今天工作很顺利，完成了很多任务，心情不错！',
+                date: new Date().toISOString().split('T')[0]
+            },
+            {
+                id: 2,
+                mood: 3,
+                note: '普通的一天，平平淡淡才是真',
+                date: new Date(Date.now() - 86400000).toISOString().split('T')[0]
+            },
+            {
+                id: 3,
+                mood: 5,
+                note: '和朋友们聚会，非常开心！',
+                date: new Date(Date.now() - 172800000).toISOString().split('T')[0]
+            },
+            {
+                id: 4,
+                mood: 2,
+                note: '有点累，需要好好休息一下',
+                date: new Date(Date.now() - 259200000).toISOString().split('T')[0]
+            }
+        ];
+        localStorage.setItem(STORAGE_KEYS.MOODS, JSON.stringify(initialMoods));
+    }
+}
+
+// 获取任务列表
+function getTasks() {
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.TASKS) || '[]');
+}
+
+// 保存任务列表
+function saveTasks(tasks) {
+    localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+}
+
+// 获取心情记录
+function getMoods() {
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.MOODS) || '[]');
+}
+
+// 保存心情记录
+function saveMoods(moods) {
+    localStorage.setItem(STORAGE_KEYS.MOODS, JSON.stringify(moods));
+}
+
+// 页面切换
+function setupNavigation() {
+    const navItems = document.querySelectorAll('.nav-item');
+    const pages = document.querySelectorAll('.page');
+    
+    navItems.forEach(item => {
+        item.addEventListener('click', () => {
+            // 更新导航状态
+            navItems.forEach(i => i.classList.remove('active'));
+            item.classList.add('active');
+            
+            // 切换页面
+            const pageId = item.dataset.page;
+            pages.forEach(page => {
+                page.classList.remove('active');
+            });
+            document.getElementById(pageId).classList.add('active');
+            
+            // 如果是日历页面，刷新日历
+            if (pageId === 'calendar-page') {
+                renderCalendar(currentYear, currentMonth);
+            }
+            
+            // 如果是统计页面，刷新统计数据
+            if (pageId === 'stats-page') {
+                updateStats();
+            }
+        });
+    });
+}
+
+// 任务页面功能
+function setupTaskPage() {
+    // 筛选功能
+    const filterBtns = document.querySelectorAll('.filter-btn');
+    
+    filterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            filterBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            filterTasks(btn.dataset.filter);
+        });
+    });
+    
+    // 添加任务按钮
+    document.getElementById('add-task-btn').addEventListener('click', openTaskModal);
+    
+    // 关闭弹窗
+    document.getElementById('close-modal').addEventListener('click', closeTaskModal);
+    
+    // 保存任务
+    document.getElementById('submit-task').addEventListener('click', submitTask);
+    
+    // 优先级选择
+    const priorityBtns = document.querySelectorAll('.priority-btn');
+    priorityBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            priorityBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        });
+    });
+
+    // 提醒设置 - 重复提醒checkbox
+    document.getElementById('reminder-repeat').addEventListener('change', function() {
+        document.getElementById('reminder-interval').disabled = !this.checked;
+    });
+
+    // 初始化显示所有任务
+    // 初始化显示即将到期任务
+    renderUrgentSection();
+    filterTasks('upcoming');
+}
+
+function renderUrgentSection() {
+    const urgentSection = document.getElementById('urgent-section');
+    const tasks = getTasks();
+    const now = new Date();
+
+    const upcomingTasks = tasks
+        .filter(t => !t.completed)
+        .map(t => ({
+            ...t,
+            taskDateTime: new Date(`${t.date}T${t.time}`)
+        }))
+        .filter(t => t.taskDateTime >= now)
+        .sort((a, b) => a.taskDateTime.getTime() - b.taskDateTime.getTime())
+        .slice(0, 2);
+
+    if (upcomingTasks.length === 0) {
+        urgentSection.innerHTML = `
+            <div class="no-urgent">
+                <p>🎉 目前没有即将到期的任务</p>
+            </div>
+        `;
+        return;
+    }
+
+    urgentSection.innerHTML = upcomingTasks.map(task => {
+        const diff = task.taskDateTime.getTime() - now.getTime();
+        const hours = Math.floor(diff / (1000 * 60 * 60));
+        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+
+        let countdownText;
+        if (hours > 24) {
+            const days = Math.floor(hours / 24);
+            countdownText = `${days}天`;
+        } else if (hours > 0) {
+            countdownText = `${hours}小时${minutes}分钟`;
+        } else {
+            countdownText = `${minutes}分钟`;
+        }
+
+        return `
+            <div class="urgent-card">
+                <div class="card-header">
+                    <span class="card-title">还剩</span>
+                    <div>
+                        <span class="countdown">${countdownText}</span>
+                    </div>
+                </div>
+                <div class="task-title">${task.title}</div>
+                <div class="task-time">${formatFullDate(task.date)} ${task.time}</div>
+            </div>
+        `;
+    }).join('');
+}
+
+function formatFullDate(dateStr) {
+    const date = new Date(dateStr);
+    return `${date.getMonth() + 1}月${date.getDate()}日`;
+}
+
+// 筛选任务
+function filterTasks(filter) {
+    const tasks = getTasks();
+    const taskList = document.getElementById('task-list');
+    
+    let filteredTasks = tasks;
+    
+    if (filter === 'today') {
+        const today = new Date().toISOString().split('T')[0];
+        filteredTasks = tasks.filter(t => t.date === today);
+    } else if (filter === 'upcoming') {
+        const today = new Date().toISOString().split('T')[0];
+        filteredTasks = tasks.filter(t => t.date > today);
+    }
+    
+    // 按日期和时间排序（即将到期优先）
+    filteredTasks.sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return b.time.localeCompare(a.time);
+    });
+    
+    renderTaskList(filteredTasks);
+}
+
+// 渲染任务列表
+function renderTaskList(tasks) {
+    const taskList = document.getElementById('task-list');
+    
+    if (tasks.length === 0) {
+        taskList.innerHTML = `
+            <div class="text-center py-20">
+                <i class="fas fa-inbox text-4xl text-light-brown mb-4"></i>
+                <p class="text-warm-brown">暂无任务</p>
+            </div>
+        `;
+        return;
+    }
+    
+    taskList.innerHTML = tasks.map(task => `
+        <div class="task-item ${task.completed ? 'completed' : ''}" data-task-id="${task.id}">
+            <div class="task-checkbox ${task.completed ? 'completed' : ''}" onclick="toggleTask(${task.id})">
+                ${task.completed ? '<i class="fas fa-check"></i>' : ''}
+            </div>
+            <div class="task-content">
+                <div class="task-title">${task.title}</div>
+                <div class="task-desc">${task.description}</div>
+                <div class="task-meta">
+                    <span class="priority-dot ${task.priority}"></span>
+                    <span>${formatDate(task.date)} ${task.time}</span>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+// 切换任务状态
+function toggleTask(taskId) {
+    const tasks = getTasks();
+    const task = tasks.find(t => t.id === taskId);
+    if (task) {
+        const wasCompleted = task.completed;
+        task.completed = !task.completed;
+        saveTasks(tasks);
+
+        if (!wasCompleted && task.completed) {
+            showEncouragement(task.title);
+        }
+
+        renderUrgentSection();
+        filterTasks(document.querySelector('.filter-btn.active').dataset.filter);
+        updateStats();
+        scheduleReminders();
+    }
+}
+
+const encouragements = [
+    { icon: '🎉', title: '太棒了！', text: '你完成了一个任务，继续保持！' },
+    { icon: '✨', title: '厉害！', text: '又完成了一项，真不错！' },
+    { icon: '🌟', title: '太酷了！', text: '任务完成，你的效率超高！' },
+    { icon: '💪', title: '加油！', text: '又前进了一步，为你骄傲！' },
+    { icon: '👏', title: '太赞了！', text: '完成得很出色，继续努力！' },
+    { icon: '🌈', title: '好样的！', text: '又一个任务被攻克了！' }
+];
+
+function showEncouragement(taskTitle) {
+    const modal = document.getElementById('encouragement-modal');
+    const random = encouragements[Math.floor(Math.random() * encouragements.length)];
+
+    document.getElementById('encouragement-title').textContent = random.title;
+    document.getElementById('encouragement-text').textContent = `"${taskTitle}" 已完成！${random.text}`;
+    document.querySelector('.encouragement-icon').textContent = random.icon;
+
+    modal.classList.add('active');
+}
+
+document.getElementById('close-encouragement').addEventListener('click', function() {
+    document.getElementById('encouragement-modal').classList.remove('active');
+});
+
+document.getElementById('encouragement-modal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        this.classList.remove('active');
+    }
+});
+
+// 打开任务弹窗
+function openTaskModal() {
+    document.getElementById('task-modal').classList.add('active');
+    // 设置默认日期为今天
+    document.getElementById('task-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('task-time').value = '12:00';
+}
+
+// 关闭任务弹窗
+function closeTaskModal() {
+    document.getElementById('task-modal').classList.remove('active');
+    // 重置表单
+    document.getElementById('task-title').value = '';
+    document.getElementById('task-description').value = '';
+    document.getElementById('task-date').value = '';
+    document.getElementById('task-time').value = '';
+    document.querySelectorAll('.priority-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('reminder-before').value = '0';
+    document.getElementById('reminder-repeat').checked = false;
+    document.getElementById('reminder-interval').value = '1';
+    document.getElementById('reminder-interval').disabled = true;
+}
+
+// 提交任务
+function submitTask() {
+    const title = document.getElementById('task-title').value.trim();
+    const description = document.getElementById('task-description').value.trim();
+    const date = document.getElementById('task-date').value;
+    const time = document.getElementById('task-time').value;
+    const priority = document.querySelector('.priority-btn.active')?.dataset.priority || 'medium';
+    const reminderBefore = parseInt(document.getElementById('reminder-before').value);
+    const reminderRepeat = document.getElementById('reminder-repeat').checked;
+    const reminderInterval = parseInt(document.getElementById('reminder-interval').value);
+
+    if (!title || !date) {
+        alert('请填写标题和日期');
+        return;
+    }
+
+    const tasks = getTasks();
+    const newTask = {
+        id: Date.now(),
+        title,
+        description,
+        date,
+        time,
+        priority,
+        completed: false,
+        reminderBefore,
+        reminderRepeat,
+        reminderInterval
+    };
+
+    tasks.push(newTask);
+    saveTasks(tasks);
+    closeTaskModal();
+    renderUrgentSection();
+    filterTasks('upcoming');
+    updateStats();
+    renderCalendar(currentYear, currentMonth);
+    scheduleReminders();
+}
+
+// 调度提醒
+const scheduledReminders = new Map();
+const scheduledIntervals = new Map();
+
+function scheduleReminders() {
+    // 清除所有已调度的提醒
+    scheduledReminders.forEach((timeoutId) => {
+        clearTimeout(timeoutId);
+    });
+    scheduledIntervals.forEach((intervalId) => {
+        clearInterval(intervalId);
+    });
+    scheduledReminders.clear();
+    scheduledIntervals.clear();
+
+    const tasks = getTasks();
+    const now = new Date();
+
+    tasks.forEach(task => {
+        if (task.completed || task.reminderBefore === 0) return;
+
+        const taskDateTime = new Date(`${task.date}T${task.time}`);
+        const reminderTime = new Date(taskDateTime.getTime() - task.reminderBefore * 60 * 60 * 1000);
+        const delay = reminderTime.getTime() - now.getTime();
+
+        if (delay > 0) {
+            const timeoutId = setTimeout(() => {
+                showNotification(task);
+
+                if (task.reminderRepeat) {
+                    const intervalId = setInterval(() => {
+                        showNotification(task);
+                    }, task.reminderInterval * 60 * 60 * 1000);
+                    scheduledIntervals.set(task.id, intervalId);
+                }
+            }, delay);
+            scheduledReminders.set(task.id, timeoutId);
+        }
+    });
+}
+
+function showNotification(task) {
+    if ('Notification' in window) {
+        if (Notification.permission === 'granted') {
+            createNotification(task);
+        } else if (Notification.permission !== 'denied') {
+            Notification.requestPermission().then(permission => {
+                if (permission === 'granted') {
+                    createNotification(task);
+                }
+            });
+        }
+    } else {
+        alert(`提醒：${task.title}\n${task.description || '您有任务需要处理'}`);
+    }
+}
+
+function createNotification(task) {
+    const notification = new Notification('时光序 - 任务提醒', {
+        body: `${task.title}\n${task.description || ''}`,
+        icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">📅</text></svg>',
+        tag: task.id,
+        requireInteraction: true
+    });
+
+    notification.onclick = () => {
+        window.focus();
+        notification.close();
+    };
+}
+
+// 格式化日期
+function formatDate(dateStr) {
+    const date = new Date(dateStr);
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    
+    if (dateStr === today.toISOString().split('T')[0]) {
+        return '今天';
+    } else if (dateStr === tomorrow.toISOString().split('T')[0]) {
+        return '明天';
+    } else {
+        return `${date.getMonth() + 1}月${date.getDate()}日`;
+    }
+}
+
+// 日历功能
+let currentYear = new Date().getFullYear();
+let currentMonth = new Date().getMonth();
+
+function setupCalendar() {
+    document.getElementById('prev-month').addEventListener('click', () => {
+        currentMonth--;
+        if (currentMonth < 0) {
+            currentMonth = 11;
+            currentYear--;
+        }
+        renderCalendar(currentYear, currentMonth);
+    });
+    
+    document.getElementById('next-month').addEventListener('click', () => {
+        currentMonth++;
+        if (currentMonth > 11) {
+            currentMonth = 0;
+            currentYear++;
+        }
+        renderCalendar(currentYear, currentMonth);
+    });
+    
+    renderCalendar(currentYear, currentMonth);
+    renderImportantDates();
+}
+
+function renderCalendar(year, month) {
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const daysInMonth = lastDay.getDate();
+    const startDay = firstDay.getDay();
+    
+    const monthTitle = document.getElementById('month-title');
+    monthTitle.textContent = `${year}年${month + 1}月`;
+    
+    const calendarDays = document.getElementById('calendar-days');
+    const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
+    const tasks = getTasks();
+    
+    let html = '';
+    
+    // 上月空白
+    for (let i = 0; i < startDay; i++) {
+        html += '<div class="calendar-day"></div>';
+    }
+    
+    // 当月日期
+    for (let i = 1; i <= daysInMonth; i++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+        const dayTasks = tasks.filter(t => t.date === dateStr);
+        const isToday = dateStr === todayStr;
+        
+        html += `
+            <div class="calendar-day ${isToday ? 'today' : ''}" data-date="${dateStr}">
+                <span class="day-number">${i}</span>
+                <div class="day-tasks">
+                    ${dayTasks.slice(0, 3).map(t => `<span class="day-task-dot ${t.priority}"></span>`).join('')}
+                </div>
+            </div>
+        `;
+    }
+    
+    calendarDays.innerHTML = html;
+    
+    // 添加点击事件
+    document.querySelectorAll('.calendar-day[data-date]').forEach(day => {
+        day.addEventListener('click', () => {
+            // 可以添加点击日期查看详情的功能
+            const clickedDate = day.dataset.date;
+            showDayDetail(clickedDate);
+        });
+    });
+}
+
+function showDayDetail(date) {
+    const tasks = getTasks().filter(t => t.date === date);
+    if (tasks.length === 0) {
+        alert(`${date} 没有任务`);
+        return;
+    }
+    
+    const taskList = tasks.map(t => `${t.time} - ${t.title}`).join('\n');
+    alert(`${date} 的任务：\n${taskList}`);
+}
+
+function renderImportantDates() {
+    const tasks = getTasks();
+    const today = new Date().toISOString().split('T')[0];
+    
+    // 获取未来7天的重要任务
+    const upcomingTasks = tasks
+        .filter(t => t.date >= today && !t.completed)
+        .sort((a, b) => {
+            if (a.date !== b.date) return a.date.localeCompare(b.date);
+            return a.time.localeCompare(b.time);
+        })
+        .slice(0, 5);
+    
+    const datesList = document.getElementById('important-dates-list');
+    
+    if (upcomingTasks.length === 0) {
+        datesList.innerHTML = `
+            <div class="text-center py-10">
+                <p class="text-warm-brown">暂无重要日期</p>
+            </div>
+        `;
+        return;
+    }
+    
+    datesList.innerHTML = upcomingTasks.map(task => {
+        const date = new Date(task.date);
+        return `
+            <div class="date-item">
+                <div class="date-badge">
+                    <span>${date.getMonth() + 1}月</span>
+                    <span class="day">${date.getDate()}</span>
+                </div>
+                <div class="date-content">
+                    <div class="date-title">${task.title}</div>
+                    <div class="date-desc">${task.time} · ${getPriorityText(task.priority)}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function getPriorityText(priority) {
+    const map = { high: '高优先级', medium: '中优先级', low: '低优先级' };
+    return map[priority] || priority;
+}
+
+// 统计页面功能
+function setupStatsPage() {
+    const timeTabs = document.querySelectorAll('.time-tab');
+    
+    timeTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            timeTabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            updateStats(tab.dataset.period);
+        });
+    });
+    
+    updateStats('daily');
+}
+
+function updateStats(period = 'daily') {
+    const tasks = getTasks();
+    const completedTasks = tasks.filter(t => t.completed);
+    const uncompletedTasks = tasks.filter(t => !t.completed);
+    const completionRate = tasks.length > 0 ? Math.round((completedTasks.length / tasks.length) * 100) : 0;
+
+    // 更新进度条
+    const progressBar = document.getElementById('completion-progress');
+    const progressText = document.getElementById('completion-text');
+    progressBar.style.width = `${completionRate}%`;
+    progressText.textContent = `${completionRate}%`;
+
+    // 更新饼图
+    renderPriorityChart(tasks);
+
+    // 更新完成情况统计
+    document.getElementById('completed-count').textContent = completedTasks.length;
+    document.getElementById('uncompleted-count').textContent = uncompletedTasks.length;
+
+    // 更新鼓励语
+    const encouragementEl = document.getElementById('encouragement-text');
+    encouragementEl.textContent = getEncouragement(completedTasks.length, uncompletedTasks.length);
+}
+
+function getEncouragement(completed, uncompleted) {
+    if (completed === 0 && uncompleted === 0) {
+        return '还没有任务哦，去添加一些吧~';
+    }
+    if (uncompleted === 0) {
+        return '太棒了！所有任务都已完成，你真厉害！🌟';
+    }
+    if (completed === 0) {
+        return '有任务等着你哦，开始行动吧！💪';
+    }
+    const ratio = completed / (completed + uncompleted);
+    if (ratio >= 0.8) {
+        return '做得很好！继续保持，马上就完成了！🎉';
+    }
+    if (ratio >= 0.5) {
+        return '不错的进展！再接再厉，你可以的！✨';
+    }
+    if (ratio >= 0.3) {
+        return '开始了就好，每一步都是进步~🌱';
+    }
+    return '加油！完成一个就离目标更近一步~🌸';
+}
+
+function renderPriorityChart(tasks) {
+    const canvas = document.getElementById('priority-chart');
+    const ctx = canvas.getContext('2d');
+    const container = canvas.parentElement;
+
+    // 设置canvas尺寸为容器尺寸
+    const canvasWidth = container.clientWidth || 280;
+    const canvasHeight = container.clientHeight || 200;
+    canvas.width = canvasWidth * 2;
+    canvas.height = canvasHeight * 2;
+    ctx.scale(2, 2);
+
+    const centerX = canvasWidth / 2;
+    const centerY = canvasHeight / 2;
+    const radius = Math.max(30, Math.min(centerX, centerY) - 20);
+    
+    // 统计优先级分布
+    const priorityCount = { high: 0, medium: 0, low: 0 };
+    tasks.forEach(t => {
+        priorityCount[t.priority]++;
+    });
+    
+    const total = tasks.length || 1;
+    const colors = {
+        high: '#C75B5B',
+        medium: '#E8C07D',
+        low: '#8FBC8F'
+    };
+    
+    let startAngle = -Math.PI / 2;
+    
+    // 绘制饼图
+    Object.entries(priorityCount).forEach(([priority, count]) => {
+        const sliceAngle = (count / total) * 2 * Math.PI;
+        const endAngle = startAngle + sliceAngle;
+        
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = colors[priority];
+        ctx.fill();
+        
+        // 绘制标签
+        const midAngle = startAngle + sliceAngle / 2;
+        const labelX = centerX + (radius * 0.7) * Math.cos(midAngle);
+        const labelY = centerY + (radius * 0.7) * Math.sin(midAngle);
+        
+        ctx.fillStyle = '#3D3229';
+        ctx.font = '12px serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${count}`, labelX, labelY);
+        
+        startAngle = endAngle;
+    });
+    
+    // 绘制中心圆
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius * 0.5, 0, 2 * Math.PI);
+    ctx.fillStyle = '#FAF6F1';
+    ctx.fill();
+    
+    // 中心文字
+    ctx.fillStyle = '#704214';
+    ctx.font = 'bold 14px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('优先级', centerX, centerY - 5);
+    ctx.font = '12px serif';
+    ctx.fillText(`共${total}项`, centerX, centerY + 10);
+}
+
+function renderTrendChart(period) {
+    const canvas = document.getElementById('trend-chart');
+    const ctx = canvas.getContext('2d');
+    const container = canvas.parentElement;
+
+    // 设置canvas尺寸为容器尺寸
+    const canvasWidth = container.clientWidth || 280;
+    const canvasHeight = container.clientHeight || 200;
+    canvas.width = canvasWidth * 2;
+    canvas.height = canvasHeight * 2;
+    ctx.scale(2, 2);
+
+    const width = canvasWidth;
+    const height = canvasHeight;
+    const padding = 15;
+    const chartWidth = width - padding * 2;
+    const chartHeight = height - padding * 2;
+    
+    // 生成模拟数据
+    const days = 7;
+    const labels = [];
+    const data = [];
+    
+    for (let i = days - 1; i >= 0; i--) {
+        const date = new Date();
+        date.setDate(date.getDate() - i);
+        labels.push(`${date.getMonth() + 1}/${date.getDate()}`);
+        // 模拟数据：50%-100%之间的随机数
+        data.push(Math.floor(Math.random() * 51) + 50);
+    }
+    
+    // 清空画布
+    ctx.clearRect(0, 0, width, height);
+    
+    // 绘制网格
+    ctx.strokeStyle = 'rgba(139, 115, 85, 0.1)';
+    ctx.lineWidth = 1;
+    
+    for (let i = 0; i <= 4; i++) {
+        const y = padding + (chartHeight / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(padding, y);
+        ctx.lineTo(width - padding, y);
+        ctx.stroke();
+    }
+    
+    // 绘制折线
+    const maxValue = 100;
+    const minValue = 0;
+    const stepX = chartWidth / (days - 1);
+    
+    ctx.beginPath();
+    ctx.strokeStyle = '#8B7355';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    
+    data.forEach((value, index) => {
+        const x = padding + stepX * index;
+        const y = padding + chartHeight - ((value - minValue) / (maxValue - minValue)) * chartHeight;
+        
+        if (index === 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    });
+    ctx.stroke();
+    
+    // 绘制数据点
+    data.forEach((value, index) => {
+        const x = padding + stepX * index;
+        const y = padding + chartHeight - ((value - minValue) / (maxValue - minValue)) * chartHeight;
+        
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, 2 * Math.PI);
+        ctx.fillStyle = '#8B7355';
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.arc(x, y, 8, 0, 2 * Math.PI);
+        ctx.fillStyle = 'rgba(139, 115, 85, 0.2)';
+        ctx.fill();
+    });
+    
+    // 绘制标签
+    ctx.fillStyle = '#8B7355';
+    ctx.font = '11px serif';
+    ctx.textAlign = 'center';
+    
+    labels.forEach((label, index) => {
+        const x = padding + stepX * index;
+        ctx.fillText(label, x, height - 10);
+    });
+}
+
+// 心情页面功能
+function setupMoodPage() {
+    const moodBtns = document.querySelectorAll('.mood-btn');
+    
+    moodBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            moodBtns.forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        });
+    });
+    
+    document.getElementById('save-mood-btn').addEventListener('click', saveMood);
+    
+    renderMoodHistory();
+}
+
+function saveMood() {
+    const selectedMood = document.querySelector('.mood-btn.selected');
+    
+    if (!selectedMood) {
+        alert('请选择今天的心情');
+        return;
+    }
+    
+    const mood = parseInt(selectedMood.dataset.mood);
+    const note = document.getElementById('mood-note').value.trim();
+    const date = new Date().toISOString().split('T')[0];
+    
+    const moods = getMoods();
+    const existingMood = moods.find(m => m.date === date);
+    
+    if (existingMood) {
+        existingMood.mood = mood;
+        existingMood.note = note;
+    } else {
+        moods.push({
+            id: Date.now(),
+            mood,
+            note,
+            date
+        });
+    }
+    
+    saveMoods(moods);
+    renderMoodHistory();
+    
+    // 重置选择
+    document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('mood-note').value = '';
+    
+    alert('心情已保存！');
+}
+
+function renderMoodHistory() {
+    const moods = getMoods();
+    const historyList = document.getElementById('mood-history-list');
+    
+    // 按日期倒序排序
+    moods.sort((a, b) => b.date.localeCompare(a.date));
+    
+    if (moods.length === 0) {
+        historyList.innerHTML = `
+            <div class="text-center py-20">
+                <i class="fas fa-heart text-4xl text-light-brown mb-4"></i>
+                <p class="text-warm-brown">还没有心情记录</p>
+            </div>
+        `;
+        return;
+    }
+    
+    historyList.innerHTML = moods.map(mood => {
+        const date = new Date(mood.date);
+        const formattedDate = `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+        const moodEmoji = getMoodEmoji(mood.mood);
+        
+        return `
+            <div class="history-item">
+                <div class="history-mood">${moodEmoji}</div>
+                <div class="history-content">
+                    <div class="history-date">${formattedDate}</div>
+                    <div class="history-note">${mood.note || '心情不错'}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function getMoodEmoji(mood) {
+    const emojis = {
+        5: '😀',
+        4: '😊',
+        3: '😐',
+        2: '😟',
+        1: '😢'
+    };
+    return emojis[mood] || '😐';
+}
+
+// 页面加载完成后初始化
+document.addEventListener('DOMContentLoaded', () => {
+    initData();
+    setupNavigation();
+    setupTaskPage();
+    setupCalendar();
+    setupStatsPage();
+    setupMoodPage();
+    scheduleReminders();
+});
