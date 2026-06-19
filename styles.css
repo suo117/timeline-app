@@ -78,6 +78,86 @@ body::before {
     color: var(--warm-brown);
 }
 
+/* 用户菜单 */
+.header-simple {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    position: relative;
+}
+
+.header-content {
+    flex: 1;
+    text-align: center;
+}
+
+.user-menu {
+    position: absolute;
+    right: 20px;
+    top: 40px;
+}
+
+.user-menu-btn {
+    background: none;
+    border: none;
+    font-size: 24px;
+    color: var(--warm-brown);
+    cursor: pointer;
+    padding: 5px;
+    transition: color 0.3s ease;
+}
+
+.user-menu-btn:hover {
+    color: var(--sepia);
+}
+
+.user-dropdown {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 100%;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    padding: 12px;
+    min-width: 150px;
+    z-index: 1000;
+    margin-top: 8px;
+}
+
+.user-dropdown.active {
+    display: block;
+}
+
+.user-info {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-white);
+    margin-bottom: 8px;
+    font-size: 14px;
+    color: var(--soft-black);
+    font-weight: 500;
+}
+
+.logout-btn {
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 8px 12px;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 8px;
+    color: var(--high-priority);
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.3s ease;
+}
+
+.logout-btn:hover {
+    background: rgba(199, 91, 91, 0.1);
+}
+
 /* 即将到期区域 */
 .urgent-section {
     padding: 0 15px;
@@ -1106,6 +1186,283 @@ body::before {
     to {
         opacity: 1;
         transform: translateY(0);
+    }
+}
+
+/* 登录页面 */
+.login-page {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(135deg, #FAF6F1 0%, #F5F0E8 100%);
+    z-index: 1000;
+    overflow: hidden;
+}
+
+.login-page.active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.login-container {
+    position: relative;
+    width: 100%;
+    max-width: 400px;
+    padding: 20px;
+}
+
+.login-brand {
+    text-align: center;
+    margin-bottom: 35px;
+}
+
+.brand-icon {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 20px;
+    background: linear-gradient(135deg, var(--warm-brown), var(--sepia));
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 30px rgba(139, 115, 85, 0.3);
+}
+
+.brand-icon i {
+    font-size: 36px;
+    color: var(--cream);
+}
+
+.brand-title {
+    font-size: 32px;
+    font-weight: 300;
+    color: var(--sepia);
+    letter-spacing: 0.2em;
+    margin-bottom: 8px;
+}
+
+.brand-subtitle {
+    font-size: 14px;
+    color: var(--warm-brown);
+    opacity: 0.8;
+}
+
+.login-form {
+    padding: 35px 30px;
+    position: relative;
+    z-index: 10;
+}
+
+.form-title {
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--sepia);
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.login-form .form-group {
+    position: relative;
+    margin-bottom: 20px;
+}
+
+.login-form .form-label {
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--light-brown);
+    font-size: 16px;
+    pointer-events: none;
+}
+
+.login-form .form-input {
+    width: 100%;
+    padding: 15px 15px 15px 45px;
+    border: 1px solid var(--light-brown);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.6);
+    font-size: 15px;
+    color: var(--soft-black);
+    font-family: inherit;
+    transition: all 0.3s ease;
+}
+
+.login-form .form-input:focus {
+    outline: none;
+    border-color: var(--warm-brown);
+    box-shadow: 0 0 0 3px rgba(139, 115, 85, 0.1);
+}
+
+.login-form .form-input::placeholder {
+    color: var(--light-brown);
+}
+
+.password-toggle {
+    position: absolute;
+    right: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--light-brown);
+    font-size: 16px;
+    cursor: pointer;
+    transition: color 0.3s ease;
+}
+
+.password-toggle:hover {
+    color: var(--warm-brown);
+}
+
+.form-options {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+.remember-me {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--warm-brown);
+    cursor: pointer;
+}
+
+.remember-me input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--warm-brown);
+}
+
+.forgot-password {
+    font-size: 13px;
+    color: var(--warm-brown);
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+.forgot-password:hover {
+    color: var(--sepia);
+}
+
+.login-btn {
+    width: 100%;
+    padding: 15px;
+    background: linear-gradient(135deg, var(--warm-brown), var(--sepia));
+    color: var(--cream);
+    border: none;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(139, 115, 85, 0.3);
+}
+
+.login-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(139, 115, 85, 0.4);
+}
+
+.login-btn:active {
+    transform: translateY(0);
+}
+
+.register-link {
+    text-align: center;
+    margin-top: 25px;
+    font-size: 14px;
+    color: var(--warm-brown);
+}
+
+.register-link a {
+    color: var(--sepia);
+    font-weight: 500;
+    text-decoration: none;
+    margin-left: 5px;
+    transition: color 0.3s ease;
+}
+
+.register-link a:hover {
+    color: var(--warm-brown);
+}
+
+.login-decoration {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.deco-circle {
+    position: absolute;
+    border-radius: 50%;
+    opacity: 0.15;
+}
+
+.circle-1 {
+    width: 300px;
+    height: 300px;
+    background: var(--warm-brown);
+    top: -100px;
+    right: -50px;
+    animation: float1 6s ease-in-out infinite;
+}
+
+.circle-2 {
+    width: 200px;
+    height: 200px;
+    background: var(--medium-priority);
+    bottom: -50px;
+    left: -30px;
+    animation: float2 8s ease-in-out infinite;
+}
+
+.circle-3 {
+    width: 150px;
+    height: 150px;
+    background: var(--light-brown);
+    top: 50%;
+    left: -75px;
+    animation: float3 10s ease-in-out infinite;
+}
+
+@keyframes float1 {
+    0%, 100% {
+        transform: translateY(0) rotate(0deg);
+    }
+    50% {
+        transform: translateY(-20px) rotate(5deg);
+    }
+}
+
+@keyframes float2 {
+    0%, 100% {
+        transform: translateY(0) rotate(0deg);
+    }
+    50% {
+        transform: translateY(-15px) rotate(-5deg);
+    }
+}
+
+@keyframes float3 {
+    0%, 100% {
+        transform: translateX(0) scale(1);
+    }
+    50% {
+        transform: translateX(20px) scale(1.1);
     }
 }
 

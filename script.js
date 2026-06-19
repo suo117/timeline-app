@@ -2,12 +2,39 @@
 
 // 数据存储管理
 const STORAGE_KEYS = {
-    TASKS: 'timeline_tasks',
-    MOODS: 'timeline_moods'
+    CURRENT_USER: 'timeline_current_user'
 };
 
+// 当前登录用户
+let currentUser = null;
+
+// 检查是否使用 Supabase
+function useSupabase() {
+    if (typeof SUPABASE_CONFIG !== 'undefined' && SUPABASE_CONFIG.url && SUPABASE_CONFIG.key) {
+        console.log('使用 Supabase 模式');
+        return true;
+    }
+    console.log('使用本地存储模式');
+    return false;
+}
+
 // 初始化数据
-function initData() {
+async function initData() {
+    // 如果使用 Supabase，不需要初始化本地数据
+    if (useSupabase()) {
+        console.log('使用 Supabase 数据库');
+        return;
+    }
+    
+    // 本地存储模式（用于测试）
+    if (!localStorage.getItem(STORAGE_KEYS.USERS)) {
+        const mockUsers = [
+            { id: 1, username: 'admin', password: '123456', nickname: '管理员' },
+            { id: 2, username: 'user', password: '123456', nickname: '用户' }
+        ];
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(mockUsers));
+    }
+    
     // 初始化任务数据
     if (!localStorage.getItem(STORAGE_KEYS.TASKS)) {
         const today = new Date();
@@ -99,22 +126,36 @@ function initData() {
 }
 
 // 获取任务列表
-function getTasks() {
+async function getTasks() {
+    if (useSupabase() && currentUser) {
+        return await DB.tasks.getAll(parseInt(currentUser.id));
+    }
     return JSON.parse(localStorage.getItem(STORAGE_KEYS.TASKS) || '[]');
 }
 
 // 保存任务列表
-function saveTasks(tasks) {
+async function saveTasks(tasks) {
+    if (useSupabase() && currentUser) {
+        // Supabase 模式下，任务会单独保存
+        return true;
+    }
     localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
 }
 
 // 获取心情记录
-function getMoods() {
+async function getMoods() {
+    if (useSupabase() && currentUser) {
+        return await DB.moods.getAll(parseInt(currentUser.id));
+    }
     return JSON.parse(localStorage.getItem(STORAGE_KEYS.MOODS) || '[]');
 }
 
 // 保存心情记录
-function saveMoods(moods) {
+async function saveMoods(moods) {
+    if (useSupabase() && currentUser) {
+        // Supabase 模式下，心情会单独保存
+        return true;
+    }
     localStorage.setItem(STORAGE_KEYS.MOODS, JSON.stringify(moods));
 }
 
@@ -191,9 +232,9 @@ function setupTaskPage() {
     filterTasks('upcoming');
 }
 
-function renderUrgentSection() {
+async function renderUrgentSection() {
     const urgentSection = document.getElementById('urgent-section');
-    const tasks = getTasks();
+    const tasks = await getTasks();
     const now = new Date();
 
     const upcomingTasks = tasks
@@ -251,24 +292,28 @@ function formatFullDate(dateStr) {
 }
 
 // 筛选任务
-function filterTasks(filter) {
-    const tasks = getTasks();
+async function filterTasks(filter) {
+    const tasks = await getTasks();
     const taskList = document.getElementById('task-list');
     
     let filteredTasks = tasks;
     
     if (filter === 'today') {
         const today = new Date().toISOString().split('T')[0];
-        filteredTasks = tasks.filter(t => t.date === today);
+        filteredTasks = tasks.filter(t => t.date && t.date === today);
     } else if (filter === 'upcoming') {
         const today = new Date().toISOString().split('T')[0];
-        filteredTasks = tasks.filter(t => t.date > today);
+        filteredTasks = tasks.filter(t => t.date && t.date > today);
     }
     
     // 按日期和时间排序（即将到期优先）
     filteredTasks.sort((a, b) => {
-        if (a.date !== b.date) return b.date.localeCompare(a.date);
-        return b.time.localeCompare(a.time);
+        const aDate = a.date || '';
+        const bDate = b.date || '';
+        const aTime = a.time || '';
+        const bTime = b.time || '';
+        if (aDate !== bDate) return bDate.localeCompare(aDate);
+        return bTime.localeCompare(aTime);
     });
     
     renderTaskList(filteredTasks);
@@ -306,13 +351,20 @@ function renderTaskList(tasks) {
 }
 
 // 切换任务状态
-function toggleTask(taskId) {
-    const tasks = getTasks();
+async function toggleTask(taskId) {
+    const tasks = await getTasks();
     const task = tasks.find(t => t.id === taskId);
     if (task) {
         const wasCompleted = task.completed;
         task.completed = !task.completed;
-        saveTasks(tasks);
+        
+        if (useSupabase() && currentUser) {
+            // Supabase 模式：更新数据库
+            await DB.tasks.update(taskId, { completed: task.completed });
+        } else {
+            // 本地存储模式：保存到 localStorage
+            await saveTasks(tasks);
+        }
 
         if (!wasCompleted && task.completed) {
             showEncouragement(task.title);
@@ -321,7 +373,7 @@ function toggleTask(taskId) {
         renderUrgentSection();
         filterTasks(document.querySelector('.filter-btn.active').dataset.filter);
         updateStats();
-        scheduleReminders();
+        await scheduleReminders();
     }
 }
 
@@ -379,7 +431,7 @@ function closeTaskModal() {
 }
 
 // 提交任务
-function submitTask() {
+async function submitTask() {
     const title = document.getElementById('task-title').value.trim();
     const description = document.getElementById('task-description').value.trim();
     const date = document.getElementById('task-date').value;
@@ -394,9 +446,8 @@ function submitTask() {
         return;
     }
 
-    const tasks = getTasks();
     const newTask = {
-        id: Date.now(),
+        user_id: currentUser ? parseInt(currentUser.id) : 1,
         title,
         description,
         date,
@@ -408,21 +459,33 @@ function submitTask() {
         reminderInterval
     };
 
-    tasks.push(newTask);
-    saveTasks(tasks);
+    if (useSupabase() && currentUser) {
+        // Supabase 模式：保存到数据库
+        const createdTask = await DB.tasks.create(newTask);
+        if (!createdTask) {
+            alert('保存任务失败，请稍后重试');
+            return;
+        }
+    } else {
+        // 本地存储模式：保存到 localStorage
+        const tasks = await getTasks();
+        tasks.push(newTask);
+        await saveTasks(tasks);
+    }
+    
     closeTaskModal();
     renderUrgentSection();
     filterTasks('upcoming');
     updateStats();
     renderCalendar(currentYear, currentMonth);
-    scheduleReminders();
+    await scheduleReminders();
 }
 
 // 调度提醒
 const scheduledReminders = new Map();
 const scheduledIntervals = new Map();
 
-function scheduleReminders() {
+async function scheduleReminders() {
     // 清除所有已调度的提醒
     scheduledReminders.forEach((timeoutId) => {
         clearTimeout(timeoutId);
@@ -433,7 +496,7 @@ function scheduleReminders() {
     scheduledReminders.clear();
     scheduledIntervals.clear();
 
-    const tasks = getTasks();
+    const tasks = await getTasks();
     const now = new Date();
 
     tasks.forEach(task => {
@@ -532,7 +595,7 @@ function setupCalendar() {
     renderImportantDates();
 }
 
-function renderCalendar(year, month) {
+async function renderCalendar(year, month) {
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
     const daysInMonth = lastDay.getDate();
@@ -544,7 +607,7 @@ function renderCalendar(year, month) {
     const calendarDays = document.getElementById('calendar-days');
     const today = new Date();
     const todayStr = today.toISOString().split('T')[0];
-    const tasks = getTasks();
+    const tasks = await getTasks();
     
     let html = '';
     
@@ -592,8 +655,8 @@ function showDayDetail(date) {
     alert(`${date} 的任务：\n${taskList}`);
 }
 
-function renderImportantDates() {
-    const tasks = getTasks();
+async function renderImportantDates() {
+    const tasks = await getTasks();
     const today = new Date().toISOString().split('T')[0];
     
     // 获取未来7天的重要任务
@@ -653,8 +716,8 @@ function setupStatsPage() {
     updateStats('daily');
 }
 
-function updateStats(period = 'daily') {
-    const tasks = getTasks();
+async function updateStats(period = 'daily') {
+    const tasks = await getTasks();
     const completedTasks = tasks.filter(t => t.completed);
     const uncompletedTasks = tasks.filter(t => !t.completed);
     const completionRate = tasks.length > 0 ? Math.round((completedTasks.length / tasks.length) * 100) : 0;
@@ -883,7 +946,11 @@ function setupMoodPage() {
     renderMoodHistory();
 }
 
-function saveMood() {
+async function saveMood() {
+    console.log('=== 开始保存心情 ===');
+    console.log('useSupabase:', useSupabase());
+    console.log('currentUser:', JSON.stringify(currentUser));
+    
     const selectedMood = document.querySelector('.mood-btn.selected');
     
     if (!selectedMood) {
@@ -895,22 +962,51 @@ function saveMood() {
     const note = document.getElementById('mood-note').value.trim();
     const date = new Date().toISOString().split('T')[0];
     
-    const moods = getMoods();
+    console.log('心情数据:', { mood, note, date });
+    
+    const moods = await getMoods();
     const existingMood = moods.find(m => m.date === date);
     
     if (existingMood) {
         existingMood.mood = mood;
         existingMood.note = note;
+        
+        if (useSupabase() && currentUser) {
+            // Supabase 模式：更新数据库
+            console.log('更新心情到 Supabase');
+            await DB.moods.update(existingMood.id, { mood, note });
+        } else {
+            // 本地存储模式：保存到 localStorage
+            console.log('保存心情到本地存储');
+            await saveMoods(moods);
+        }
     } else {
-        moods.push({
-            id: Date.now(),
+        const newMood = {
+            user_id: currentUser ? parseInt(currentUser.id) : 1,
             mood,
             note,
             date
-        });
+        };
+        
+        console.log('新心情数据:', JSON.stringify(newMood));
+        
+        if (useSupabase() && currentUser) {
+            // Supabase 模式：保存到数据库
+            console.log('保存心情到 Supabase');
+            const createdMood = await DB.moods.create(newMood);
+            console.log('创建结果:', createdMood);
+            if (!createdMood) {
+                alert('保存心情失败，请稍后重试');
+                return;
+            }
+        } else {
+            // 本地存储模式：保存到 localStorage
+            console.log('保存心情到本地存储');
+            moods.push(newMood);
+            await saveMoods(moods);
+        }
     }
     
-    saveMoods(moods);
     renderMoodHistory();
     
     // 重置选择
@@ -920,12 +1016,15 @@ function saveMood() {
     alert('心情已保存！');
 }
 
-function renderMoodHistory() {
-    const moods = getMoods();
+async function renderMoodHistory() {
+    const moods = await getMoods();
     const historyList = document.getElementById('mood-history-list');
     
-    // 按日期倒序排序
-    moods.sort((a, b) => b.date.localeCompare(a.date));
+    // 按日期倒序排序（添加安全检查）
+    moods.sort((a, b) => {
+        if (!a.date || !b.date) return 0;
+        return b.date.localeCompare(a.date);
+    });
     
     if (moods.length === 0) {
         historyList.innerHTML = `
@@ -965,13 +1064,354 @@ function getMoodEmoji(mood) {
     return emojis[mood] || '😐';
 }
 
+// 登录功能
+function setupLogin() {
+    // 密码显示/隐藏切换
+    const passwordToggle = document.getElementById('password-toggle');
+    const passwordInput = document.getElementById('login-password');
+    
+    passwordToggle.addEventListener('click', () => {
+        const type = passwordInput.type === 'password' ? 'text' : 'password';
+        passwordInput.type = type;
+        passwordToggle.innerHTML = type === 'password' ? '<i class="fas fa-eye"></i>' : '<i class="fas fa-eye-slash"></i>';
+    });
+    
+    // 登录按钮点击事件
+    const loginBtn = document.getElementById('login-btn');
+    loginBtn.addEventListener('click', handleLogin);
+    
+    // 回车键登录
+    document.getElementById('login-password').addEventListener('keyup', (e) => {
+        if (e.key === 'Enter') {
+            handleLogin();
+        }
+    });
+    
+    // 注册链接点击事件
+    document.getElementById('register-link').addEventListener('click', (e) => {
+        e.preventDefault();
+        showRegisterPage();
+    });
+    
+    // 忘记密码链接点击事件
+    document.querySelector('.forgot-password').addEventListener('click', (e) => {
+        e.preventDefault();
+        alert('请联系管理员重置密码！');
+    });
+}
+
+// 注册功能
+function setupRegister() {
+    console.log('=== setupRegister 函数被调用 ===');
+    
+    // 密码显示切换
+    const passwordToggle = document.getElementById('register-password-toggle');
+    const passwordInput = document.getElementById('register-password');
+    
+    passwordToggle.addEventListener('click', () => {
+        const type = passwordInput.type === 'password' ? 'text' : 'password';
+        passwordInput.type = type;
+        passwordToggle.innerHTML = type === 'password' ? '<i class="fas fa-eye"></i>' : '<i class="fas fa-eye-slash"></i>';
+    });
+    
+    const passwordToggle2 = document.getElementById('register-password-confirm-toggle');
+    const passwordInput2 = document.getElementById('register-password-confirm');
+    
+    passwordToggle2.addEventListener('click', () => {
+        const type = passwordInput2.type === 'password' ? 'text' : 'password';
+        passwordInput2.type = type;
+        passwordToggle2.innerHTML = type === 'password' ? '<i class="fas fa-eye"></i>' : '<i class="fas fa-eye-slash"></i>';
+    });
+    
+    // 注册按钮点击事件
+    const registerBtn = document.getElementById('register-btn');
+    registerBtn.addEventListener('click', handleRegister);
+    
+    // 回车键注册
+    document.getElementById('register-password-confirm').addEventListener('keyup', (e) => {
+        if (e.key === 'Enter') {
+            handleRegister();
+        }
+    });
+    
+    // 返回登录链接点击事件
+    document.getElementById('back-to-login').addEventListener('click', (e) => {
+        e.preventDefault();
+        showLoginPage();
+    });
+}
+
+function showLoginPage() {
+    document.getElementById('register-page').classList.remove('active');
+    document.getElementById('login-page').classList.add('active');
+}
+
+function showRegisterPage() {
+    document.getElementById('login-page').classList.remove('active');
+    document.getElementById('register-page').classList.add('active');
+}
+
+async function handleRegister() {
+    console.log('=== 开始注册 ===');
+    const username = document.getElementById('register-username').value.trim();
+    const password = document.getElementById('register-password').value.trim();
+    const passwordConfirm = document.getElementById('register-password-confirm').value.trim();
+    const agreeTerms = document.getElementById('agree-terms').checked;
+    
+    console.log('用户名:', username);
+    console.log('密码长度:', password.length);
+    console.log('是否同意条款:', agreeTerms);
+    console.log('使用 Supabase:', useSupabase());
+    
+    // 验证输入
+    if (!username) {
+        alert('请输入用户名');
+        return;
+    }
+    
+    if (!password) {
+        alert('请输入密码');
+        return;
+    }
+    
+    if (password.length < 6) {
+        alert('密码长度至少6位');
+        return;
+    }
+    
+    if (password !== passwordConfirm) {
+        alert('两次输入的密码不一致');
+        return;
+    }
+    
+    if (!agreeTerms) {
+        alert('请同意服务条款');
+        return;
+    }
+    
+    let existingUser;
+    
+    if (useSupabase()) {
+        // Supabase 模式：检查用户名是否已存在
+        console.log('检查用户名是否已存在...');
+        existingUser = await DB.users.findByUsername(username);
+        console.log('查询结果:', existingUser);
+    } else {
+        // 本地存储模式：检查用户名是否已存在
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+        existingUser = users.find(u => u.username === username);
+    }
+    
+    if (existingUser) {
+        alert('用户名已存在');
+        return;
+    }
+    
+    // 创建新用户
+    const newUser = {
+        username,
+        password
+    };
+    
+    if (useSupabase()) {
+        // Supabase 模式：保存到数据库（id 自动生成）
+        console.log('尝试创建用户:', newUser);
+        const createdUser = await DB.users.create(newUser);
+        console.log('创建结果:', createdUser);
+        if (!createdUser) {
+            alert('注册失败，请检查控制台错误信息');
+            console.error('注册失败，请检查 Supabase 配置和网络连接');
+            return;
+        }
+        console.log('用户创建成功！');
+    } else {
+        // 本地存储模式：保存到 localStorage（需要手动生成 ID）
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+        const userWithId = {
+            ...newUser,
+            id: Date.now()
+        };
+        users.push(userWithId);
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+    }
+    
+    // 显示注册成功消息
+    alert(`注册成功！请使用您的账号登录`);
+    
+    // 返回登录页面
+    showLoginPage();
+    
+    // 清空注册表单
+    document.getElementById('register-username').value = '';
+    document.getElementById('register-password').value = '';
+    document.getElementById('register-password-confirm').value = '';
+    document.getElementById('agree-terms').checked = false;
+}
+
+async function handleLogin() {
+    const username = document.getElementById('login-username').value.trim();
+    const password = document.getElementById('login-password').value.trim();
+    
+    if (!username || !password) {
+        alert('请输入用户名和密码');
+        return;
+    }
+    
+    let user;
+    
+    if (useSupabase()) {
+        // Supabase 模式：从数据库验证用户
+        user = await DB.users.findByUsername(username);
+        if (user && user.password === password) {
+            currentUser = user;
+        }
+    } else {
+        // 本地存储模式：从 localStorage 验证用户
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+        user = users.find(u => u.username === username && u.password === password);
+        if (user) {
+            currentUser = user;
+        }
+    }
+    
+    if (user) {
+        // 登录成功
+        localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(user));
+        
+        // 记住我
+        if (document.getElementById('remember-me').checked) {
+            localStorage.setItem('remember_username', username);
+        } else {
+            localStorage.removeItem('remember_username');
+        }
+        
+        // 隐藏登录页面，显示主页面
+        document.getElementById('login-page').classList.remove('active');
+        document.getElementById('task-page').classList.add('active');
+        
+        // 初始化主页面功能
+        await initData();
+        setupNavigation();
+        setupTaskPage();
+        setupCalendar();
+        setupStatsPage();
+        setupMoodPage();
+        scheduleReminders();
+        
+        // 显示欢迎消息
+        alert(`欢迎回来，${user.username}！`);
+    } else {
+        alert('用户名或密码错误');
+    }
+}
+
+// 检查是否已登录
+function checkLogin() {
+    const currentUserData = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
+    
+    if (currentUserData) {
+        // 已登录，设置当前用户
+        currentUser = JSON.parse(currentUserData);
+        
+        // 隐藏登录页面
+        document.getElementById('login-page').classList.remove('active');
+        document.getElementById('task-page').classList.add('active');
+        return true;
+    }
+    
+    // 未登录，检查是否有记住的用户名
+    const rememberUsername = localStorage.getItem('remember_username');
+    if (rememberUsername) {
+        document.getElementById('login-username').value = rememberUsername;
+        document.getElementById('remember-me').checked = true;
+    }
+    
+    return false;
+}
+
+// 退出登录
+function handleLogout() {
+    console.log('退出登录按钮被点击');
+    if (confirm('确定要退出登录吗？')) {
+        console.log('确认退出登录');
+        // 清除登录状态
+        localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+        currentUser = null;
+        
+        // 隐藏所有页面
+        document.querySelectorAll('.page').forEach(page => {
+            page.classList.remove('active');
+        });
+        
+        // 同时隐藏注册页面
+        document.getElementById('register-page').classList.remove('active');
+        
+        // 显示登录页面
+        const loginPage = document.getElementById('login-page');
+        loginPage.classList.add('active');
+        console.log('登录页面已显示', loginPage.classList);
+        
+        // 关闭用户菜单
+        document.querySelectorAll('.user-dropdown').forEach(dropdown => {
+            dropdown.classList.remove('active');
+        });
+        
+        // 清空表单
+        document.getElementById('login-username').value = '';
+        document.getElementById('login-password').value = '';
+    }
+}
+
+// 设置用户菜单
+function setupUserMenu() {
+    // 点击用户菜单按钮
+    document.querySelectorAll('.user-menu-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const dropdown = btn.nextElementSibling;
+            dropdown.classList.toggle('active');
+        });
+    });
+    
+    // 点击其他地方关闭菜单
+    document.addEventListener('click', () => {
+        document.querySelectorAll('.user-dropdown').forEach(dropdown => {
+            dropdown.classList.remove('active');
+        });
+    });
+    
+    // 更新用户名显示
+    const currentUserData = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
+    if (currentUserData) {
+        const user = JSON.parse(currentUserData);
+        document.querySelectorAll('#current-username, .current-username-display').forEach(el => {
+            el.textContent = user.username || '用户';
+        });
+    }
+}
+
 // 页面加载完成后初始化
-document.addEventListener('DOMContentLoaded', () => {
-    initData();
-    setupNavigation();
-    setupTaskPage();
-    setupCalendar();
-    setupStatsPage();
-    setupMoodPage();
-    scheduleReminders();
+document.addEventListener('DOMContentLoaded', async () => {
+    // 设置登录功能
+    setupLogin();
+    
+    // 设置注册功能
+    setupRegister();
+    
+    // 设置用户菜单
+    setupUserMenu();
+    
+    // 检查登录状态
+    const isLoggedIn = checkLogin();
+    
+    if (isLoggedIn) {
+        // 已登录，初始化主页面功能
+        await initData();
+        setupNavigation();
+        setupTaskPage();
+        setupCalendar();
+        setupStatsPage();
+        setupMoodPage();
+        await scheduleReminders();
+    }
 });
