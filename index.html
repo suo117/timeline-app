@@ -165,6 +165,17 @@
                 <!-- 由JS动态生成 -->
             </div>
 
+            <!-- 搜索栏 -->
+            <div class="search-bar">
+                <div class="search-input-wrapper">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" id="task-search" placeholder="搜索任务...">
+                    <button class="search-clear" id="search-clear" style="display:none;">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
             <!-- 筛选栏 -->
             <div class="filter-bar">
                 <button class="filter-btn active" data-filter="all">全部</button>
@@ -348,6 +359,90 @@
                 <div class="history-list" id="mood-history-list"></div>
             </div>
         </div>
+
+        <!-- 习惯追踪页面 -->
+        <div id="habit-page" class="page">
+            <div class="header-simple">
+                <div class="header-content">
+                    <h1 class="text-2xl font-light tracking-widest">习惯</h1>
+                    <p class="text-sm opacity-70 mt-1">养成好习惯，成就更好的自己</p>
+                </div>
+                <div class="user-menu">
+                    <button class="user-menu-btn">
+                        <i class="fas fa-user-circle"></i>
+                    </button>
+                    <div class="user-dropdown">
+                        <div class="user-info">
+                            <span class="current-username-display">用户</span>
+                        </div>
+                        <button class="logout-btn" onclick="handleLogout()">
+                            <i class="fas fa-sign-out-alt"></i>
+                            退出登录
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="habit-section">
+                <div class="add-habit-btn-container">
+                    <button class="add-btn-large" id="add-habit-btn">
+                        <i class="fas fa-plus"></i> 添加新习惯
+                    </button>
+                    <button class="add-btn-large plan-btn" id="create-plan-btn">
+                        <i class="fas fa-calendar-check"></i> 制定计划
+                    </button>
+                </div>
+
+                <div class="plans-list" id="plans-list">
+                    <!-- 计划列表由JS生成 -->
+                </div>
+
+                <div class="habits-list" id="habits-list">
+                    <!-- 习惯列表由JS生成 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 备忘录页面 -->
+        <div id="notes-page" class="page">
+            <div class="header-simple">
+                <div class="header-content">
+                    <h1 class="text-2xl font-light tracking-widest">备忘录</h1>
+                    <p class="text-sm opacity-70 mt-1">记录灵感，随时回顾</p>
+                </div>
+                <div class="user-menu">
+                    <button class="user-menu-btn">
+                        <i class="fas fa-user-circle"></i>
+                    </button>
+                    <div class="user-dropdown">
+                        <div class="user-info">
+                            <span class="current-username-display">用户</span>
+                        </div>
+                        <button class="logout-btn" onclick="handleLogout()">
+                            <i class="fas fa-sign-out-alt"></i>
+                            退出登录
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="notes-section">
+                <div class="notes-filter-bar">
+                    <button class="notes-filter-btn active" data-filter="all">全部</button>
+                    <button class="notes-filter-btn" data-filter="pinned">置顶</button>
+                </div>
+
+                <div class="add-note-btn-container">
+                    <button class="add-btn-large" id="add-note-btn">
+                        <i class="fas fa-plus"></i> 新建备忘录
+                    </button>
+                </div>
+
+                <div class="notes-grid" id="notes-grid">
+                    <!-- 备忘录列表由JS生成 -->
+                </div>
+            </div>
+        </div>
     </main>
 
     <!-- 底部导航栏 -->
@@ -359,6 +454,14 @@
         <button class="nav-item" data-page="calendar-page">
             <i class="fas fa-calendar"></i>
             <span>日历</span>
+        </button>
+        <button class="nav-item" data-page="habit-page">
+            <i class="fas fa-star"></i>
+            <span>习惯</span>
+        </button>
+        <button class="nav-item" data-page="notes-page">
+            <i class="fas fa-sticky-note"></i>
+            <span>备忘</span>
         </button>
         <button class="nav-item" data-page="stats-page">
             <i class="fas fa-chart-pie"></i>
@@ -416,6 +519,15 @@
                     </div>
                 </div>
                 <div class="form-group">
+                    <label>标签</label>
+                    <div class="tags-selector" id="task-tags-selector">
+                        <div class="tags-list" id="tags-list"></div>
+                        <button class="add-tag-btn" id="add-tag-btn">
+                            <i class="fas fa-plus"></i> 添加标签
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
                     <label>提醒设置</label>
                     <div class="reminder-selector">
                         <select id="reminder-before" class="reminder-select">
@@ -446,6 +558,193 @@
         </div>
     </div>
 
+    <!-- 习惯弹窗 -->
+    <div id="habit-modal" class="modal-overlay">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h3 id="habit-modal-title">添加习惯</h3>
+                <button class="modal-close" id="close-habit-modal">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>习惯名称</label>
+                    <input type="text" id="habit-name" placeholder="输入习惯名称">
+                </div>
+                <div class="form-group">
+                    <label>目标天数</label>
+                    <input type="number" id="habit-target-days" placeholder="7" value="7">
+                </div>
+                <div class="form-group">
+                    <label>颜色</label>
+                    <div class="color-picker">
+                        <button class="color-option" data-color="#10B981" style="background:#10B981"></button>
+                        <button class="color-option" data-color="#3B82F6" style="background:#3B82F6"></button>
+                        <button class="color-option" data-color="#F59E0B" style="background:#F59E0B"></button>
+                        <button class="color-option" data-color="#EF4444" style="background:#EF4444"></button>
+                        <button class="color-option" data-color="#8B5CF6" style="background:#8B5CF6"></button>
+                        <button class="color-option" data-color="#EC4899" style="background:#EC4899"></button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>每日提醒时间</label>
+                    <div class="reminder-time-wrapper">
+                        <input type="time" id="habit-reminder-time" value="09:00">
+                        <button class="reminder-toggle" id="reminder-toggle">
+                            <i class="fas fa-bell"></i>
+                        </button>
+                    </div>
+                    <p class="reminder-hint">设置提醒时间，每天按时提醒您完成习惯</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="submit-btn" id="submit-habit">保存习惯</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 计划向导弹窗 -->
+    <div id="plan-modal" class="modal-overlay">
+        <div class="modal-content glass-card plan-modal-content">
+            <div class="modal-header">
+                <h3 id="plan-modal-title">制定计划</h3>
+                <button class="modal-close" id="close-plan-modal">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="wizard-steps">
+                    <div class="wizard-step active" data-step="1">
+                        <span class="step-number">1</span>
+                        <span class="step-label">选择类型</span>
+                    </div>
+                    <div class="wizard-step" data-step="2">
+                        <span class="step-number">2</span>
+                        <span class="step-label">填写信息</span>
+                    </div>
+                    <div class="wizard-step" data-step="3">
+                        <span class="step-number">3</span>
+                        <span class="step-label">预览计划</span>
+                    </div>
+                </div>
+
+                <div class="wizard-content">
+                    <div class="wizard-page" id="wizard-page-1">
+                        <div class="plan-type-selector">
+                            <button class="plan-type-btn exam-btn" data-type="exam">
+                                <i class="fas fa-graduation-cap"></i>
+                                <span>备考计划</span>
+                                <p>为考试制定学习计划</p>
+                            </button>
+                            <button class="plan-type-btn hobby-btn" data-type="hobby">
+                                <i class="fas fa-palette"></i>
+                                <span>培养爱好</span>
+                                <p>学习新技能，培养兴趣</p>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="wizard-page" id="wizard-page-2" style="display:none;">
+                        <div class="form-group">
+                            <label>计划名称</label>
+                            <input type="text" id="plan-name" placeholder="输入计划名称">
+                        </div>
+
+                        <div class="form-group exam-field">
+                            <label>考试日期</label>
+                            <input type="date" id="plan-exam-date">
+                        </div>
+
+                        <div class="form-group hobby-field">
+                            <label>目标技能</label>
+                            <input type="text" id="plan-skill" placeholder="例如：绘画、吉他、编程">
+                        </div>
+
+                        <div class="form-group hobby-field">
+                            <label>当前水平</label>
+                            <select id="plan-level">
+                                <option value="beginner">零基础</option>
+                                <option value="intermediate">入门</option>
+                                <option value="advanced">进阶</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>每日学习时间（小时）</label>
+                            <input type="number" id="plan-daily-hours" placeholder="2" value="2" min="0.5" max="12" step="0.5">
+                        </div>
+
+                        <div class="form-group">
+                            <label>目标时长（周）</label>
+                            <input type="number" id="plan-duration" placeholder="8" value="8" min="1" max="52">
+                        </div>
+
+                        <div class="form-group exam-field">
+                            <label>考试科目（用逗号分隔）</label>
+                            <input type="text" id="plan-subjects" placeholder="例如：数学,英语,专业课">
+                        </div>
+                    </div>
+
+                    <div class="wizard-page" id="wizard-page-3" style="display:none;">
+                        <div class="plan-preview">
+                            <h4>计划预览</h4>
+                            <div id="plan-preview-content">
+                                <!-- 预览内容由JS生成 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="cancel-btn" id="plan-prev-btn" style="display:none;">上一步</button>
+                <button class="submit-btn" id="plan-next-btn">下一步</button>
+                <button class="submit-btn primary" id="plan-create-btn" style="display:none;">生成计划</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 备忘录弹窗 -->
+    <div id="note-modal" class="modal-overlay">
+        <div class="modal-content glass-card note-modal-content">
+            <div class="modal-header">
+                <h3 id="note-modal-title">新建备忘录</h3>
+                <div class="note-modal-actions">
+                    <button class="pin-btn" id="note-pin-btn">
+                        <i class="fas fa-thumbtack"></i>
+                    </button>
+                    <button class="modal-close" id="close-note-modal">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>标题</label>
+                    <input type="text" id="note-title" placeholder="输入标题">
+                </div>
+                <div class="form-group">
+                    <label>内容</label>
+                    <textarea id="note-content" placeholder="输入内容..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>颜色</label>
+                    <div class="color-picker">
+                        <button class="color-option" data-color="#FFFFFF" style="background:#FFFFFF; border:1px solid #ddd"></button>
+                        <button class="color-option" data-color="#FEF3C7" style="background:#FEF3C7"></button>
+                        <button class="color-option" data-color="#DBEAFE" style="background:#DBEAFE"></button>
+                        <button class="color-option" data-color="#D1FAE5" style="background:#D1FAE5"></button>
+                        <button class="color-option" data-color="#FCE7F3" style="background:#FCE7F3"></button>
+                        <button class="color-option" data-color="#E0E7FF" style="background:#E0E7FF"></button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="submit-btn" id="submit-note">保存备忘录</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 鼓励弹窗 -->
     <div id="encouragement-modal" class="modal-overlay">
         <div class="encouragement-content glass-card">
@@ -456,14 +755,7 @@
         </div>
     </div>
 
-    <script>
-        // Supabase 配置（直接定义以确保加载）
-        const SUPABASE_CONFIG = {
-            url: 'https://kehpbuvzclxhnpuqhizi.supabase.co',
-            key: 'sb_publishable_7KDU9MxCRgKAXO9A3tB1Dg_U8gAcfG1'
-        };
-    </script>
-    <script src="supabase-config.js"></script>
-    <script src="script.js"></script>
+    <script src="supabase-config.js?v=4"></script>
+    <script src="script.js?v=4"></script>
 </body>
 </html>

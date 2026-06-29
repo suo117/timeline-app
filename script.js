@@ -1,19 +1,10 @@
 // 时光序 APP 核心功能
 
-// 数据存储管理
-const STORAGE_KEYS = {
-    CURRENT_USER: 'timeline_current_user'
-};
-
 // 当前登录用户
 let currentUser = null;
 
 // 检查是否使用 Supabase
 function useSupabase() {
-    if (typeof SUPABASE_CONFIG !== 'undefined' && SUPABASE_CONFIG.url && SUPABASE_CONFIG.key) {
-        console.log('使用 Supabase 模式');
-        return true;
-    }
     console.log('使用本地存储模式');
     return false;
 }
@@ -153,10 +144,13 @@ async function getMoods() {
 // 保存心情记录
 async function saveMoods(moods) {
     if (useSupabase() && currentUser) {
-        // Supabase 模式下，心情会单独保存
         return true;
     }
+    console.log('saveMoods: 保存心情到 localStorage');
+    console.log('saveMoods: 心情数量:', moods.length);
+    console.log('saveMoods: 心情数据:', JSON.stringify(moods));
     localStorage.setItem(STORAGE_KEYS.MOODS, JSON.stringify(moods));
+    console.log('saveMoods: 保存成功');
 }
 
 // 页面切换
@@ -166,25 +160,30 @@ function setupNavigation() {
     
     navItems.forEach(item => {
         item.addEventListener('click', () => {
-            // 更新导航状态
             navItems.forEach(i => i.classList.remove('active'));
             item.classList.add('active');
             
-            // 切换页面
             const pageId = item.dataset.page;
             pages.forEach(page => {
                 page.classList.remove('active');
             });
             document.getElementById(pageId).classList.add('active');
             
-            // 如果是日历页面，刷新日历
             if (pageId === 'calendar-page') {
                 renderCalendar(currentYear, currentMonth);
             }
             
-            // 如果是统计页面，刷新统计数据
             if (pageId === 'stats-page') {
                 updateStats();
+            }
+            
+            if (pageId === 'habit-page') {
+                renderHabits();
+            }
+            
+            if (pageId === 'notes-page') {
+                const activeFilter = document.querySelector('.notes-filter-btn.active');
+                renderNotes(activeFilter ? activeFilter.dataset.filter : 'all');
             }
         });
     });
@@ -1390,28 +1389,985 @@ function setupUserMenu() {
     }
 }
 
+// 新增存储键
+const STORAGE_KEYS = {
+    CURRENT_USER: 'timeline_current_user',
+    USERS: 'timeline_users',
+    TASKS: 'timeline_tasks',
+    MOODS: 'timeline_moods',
+    TAGS: 'timeline_tags',
+    HABITS: 'timeline_habits',
+    HABIT_RECORDS: 'timeline_habit_records',
+    NOTES: 'timeline_notes',
+    PLANS: 'timeline_plans'
+};
+
+// 标签功能
+async function getTags() {
+    if (useSupabase() && currentUser) {
+        return await DB.tags.getAll(parseInt(currentUser.id));
+    }
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.TAGS) || '[]');
+}
+
+async function saveTags(tags) {
+    if (useSupabase() && currentUser) {
+        return true;
+    }
+    localStorage.setItem(STORAGE_KEYS.TAGS, JSON.stringify(tags));
+}
+
+// 习惯功能
+async function getHabits() {
+    if (useSupabase() && currentUser) {
+        return await DB.habits.getAll(parseInt(currentUser.id));
+    }
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.HABITS) || '[]');
+}
+
+async function saveHabits(habits) {
+    if (useSupabase() && currentUser) {
+        return true;
+    }
+    localStorage.setItem(STORAGE_KEYS.HABITS, JSON.stringify(habits));
+}
+
+async function getHabitRecords() {
+    if (useSupabase() && currentUser) {
+        return await DB.habitRecords.getAll(parseInt(currentUser.id));
+    }
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.HABIT_RECORDS) || '[]');
+}
+
+async function saveHabitRecords(records) {
+    if (useSupabase() && currentUser) {
+        return true;
+    }
+    localStorage.setItem(STORAGE_KEYS.HABIT_RECORDS, JSON.stringify(records));
+}
+
+// 备忘录功能
+async function getNotes() {
+    if (useSupabase() && currentUser) {
+        return await DB.notes.getAll(parseInt(currentUser.id));
+    }
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.NOTES) || '[]');
+}
+
+async function saveNotes(notes) {
+    if (useSupabase() && currentUser) {
+        return true;
+    }
+    localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
+}
+
+// 初始化新功能数据
+async function initNewFeaturesData() {
+    if (!localStorage.getItem(STORAGE_KEYS.TAGS)) {
+        const initialTags = [
+            { id: 1, name: '工作', color: '#C75B5B' },
+            { id: 2, name: '生活', color: '#8FBC8F' },
+            { id: 3, name: '学习', color: '#87CEEB' },
+            { id: 4, name: '健康', color: '#E8C07D' },
+            { id: 5, name: '娱乐', color: '#DDA0DD' }
+        ];
+        localStorage.setItem(STORAGE_KEYS.TAGS, JSON.stringify(initialTags));
+    }
+
+    if (!localStorage.getItem(STORAGE_KEYS.HABITS)) {
+        const initialHabits = [
+            { id: 1, name: '早起', icon: '🌅', color: '#FFB6C1', target_days: 7, reminder_time: '07:00' },
+            { id: 2, name: '阅读', icon: '📚', color: '#87CEEB', target_days: 5, reminder_time: '20:00' },
+            { id: 3, name: '运动', icon: '🏃', color: '#8FBC8F', target_days: 3, reminder_time: '18:00' }
+        ];
+        localStorage.setItem(STORAGE_KEYS.HABITS, JSON.stringify(initialHabits));
+    }
+
+    if (!localStorage.getItem(STORAGE_KEYS.HABIT_RECORDS)) {
+        const today = new Date();
+        const records = [];
+        for (let i = 0; i < 7; i++) {
+            const date = new Date(today);
+            date.setDate(date.getDate() - i);
+            const dateStr = date.toISOString().split('T')[0];
+            if (i < 3) {
+                records.push({ habit_id: 1, date: dateStr, completed: true });
+                records.push({ habit_id: 2, date: dateStr, completed: i % 2 === 0 });
+            }
+        }
+        localStorage.setItem(STORAGE_KEYS.HABIT_RECORDS, JSON.stringify(records));
+    }
+
+    if (!localStorage.getItem(STORAGE_KEYS.NOTES)) {
+        const initialNotes = [
+            {
+                id: 1,
+                title: '购物清单',
+                content: '牛奶、面包、鸡蛋、水果',
+                category: '生活',
+                pinned: true,
+                color: '#FFE4B5',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            },
+            {
+                id: 2,
+                title: '会议要点',
+                content: '1. 项目进度汇报\n2. 下周计划讨论\n3. 资源分配问题',
+                category: '工作',
+                pinned: false,
+                color: '#FFFFFF',
+                created_at: new Date(Date.now() - 86400000).toISOString(),
+                updated_at: new Date(Date.now() - 86400000).toISOString()
+            }
+        ];
+        localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(initialNotes));
+    }
+}
+
+// 搜索功能
+function setupSearch() {
+    const searchInput = document.getElementById('task-search');
+    const searchClear = document.getElementById('search-clear');
+
+    searchInput.addEventListener('input', async (e) => {
+        const query = e.target.value.trim();
+        searchClear.style.display = query ? 'block' : 'none';
+        
+        if (query) {
+            await filterTasks('all', query);
+        } else {
+            const activeFilter = document.querySelector('.filter-btn.active');
+            await filterTasks(activeFilter ? activeFilter.dataset.filter : 'upcoming');
+        }
+    });
+
+    searchClear.addEventListener('click', () => {
+        searchInput.value = '';
+        searchClear.style.display = 'none';
+        const activeFilter = document.querySelector('.filter-btn.active');
+        filterTasks(activeFilter ? activeFilter.dataset.filter : 'upcoming');
+    });
+}
+
+// 更新筛选任务函数支持搜索
+async function filterTasks(filter, searchQuery = '') {
+    const tasks = await getTasks();
+    const taskList = document.getElementById('task-list');
+    
+    let filteredTasks = tasks;
+    
+    if (filter === 'today') {
+        const today = new Date().toISOString().split('T')[0];
+        filteredTasks = tasks.filter(t => t.date && t.date === today);
+    } else if (filter === 'upcoming') {
+        const today = new Date().toISOString().split('T')[0];
+        filteredTasks = tasks.filter(t => t.date && t.date > today);
+    }
+    
+    if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        filteredTasks = filteredTasks.filter(t => 
+            t.title.toLowerCase().includes(query) ||
+            (t.description && t.description.toLowerCase().includes(query))
+        );
+    }
+    
+    filteredTasks.sort((a, b) => {
+        const aDate = a.date || '';
+        const bDate = b.date || '';
+        const aTime = a.time || '';
+        const bTime = b.time || '';
+        if (aDate !== bDate) return bDate.localeCompare(aDate);
+        return bTime.localeCompare(bTime);
+    });
+    
+    renderTaskList(filteredTasks);
+}
+
+// 更新任务渲染支持标签
+function renderTaskList(tasks) {
+    const taskList = document.getElementById('task-list');
+    
+    if (tasks.length === 0) {
+        taskList.innerHTML = `
+            <div class="text-center py-20">
+                <i class="fas fa-inbox text-4xl text-light-brown mb-4"></i>
+                <p class="text-warm-brown">暂无任务</p>
+            </div>
+        `;
+        return;
+    }
+    
+    taskList.innerHTML = tasks.map(task => {
+        const tagHtml = task.tags && task.tags.length > 0 ? 
+            `<div class="task-tags" style="margin-top: 4px;">
+                ${task.tags.map(tag => `<span class="tag-item" style="background:${tag.color}20; color:${tag.color}; border-color:${tag.color};">${tag.name}</span>`).join('')}
+            </div>` : '';
+        
+        return `
+            <div class="task-item ${task.completed ? 'completed' : ''}" data-task-id="${task.id}">
+                <div class="task-checkbox ${task.completed ? 'completed' : ''}" onclick="toggleTask(${task.id})">
+                    ${task.completed ? '<i class="fas fa-check"></i>' : ''}
+                </div>
+                <div class="task-content">
+                    <div class="task-title">${task.title}</div>
+                    <div class="task-desc">${task.description}</div>
+                    ${tagHtml}
+                    <div class="task-meta">
+                        <span class="priority-dot ${task.priority}"></span>
+                        <span>${formatDate(task.date)} ${task.time}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+// 习惯追踪页面设置
+function setupHabitPage() {
+    document.getElementById('add-habit-btn').addEventListener('click', openHabitModal);
+    document.getElementById('close-habit-modal').addEventListener('click', closeHabitModal);
+    document.getElementById('submit-habit').addEventListener('click', submitHabit);
+    
+    document.querySelectorAll('.color-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.color-option').forEach(opt => opt.classList.remove('selected'));
+            btn.classList.add('selected');
+        });
+    });
+    
+    document.getElementById('reminder-toggle').addEventListener('click', function() {
+        this.classList.toggle('active');
+        const timeInput = document.getElementById('habit-reminder-time');
+        if (this.classList.contains('active')) {
+            timeInput.style.opacity = '1';
+        } else {
+            timeInput.style.opacity = '0.5';
+        }
+    });
+    
+    document.getElementById('create-plan-btn').addEventListener('click', openPlanModal);
+    document.getElementById('close-plan-modal').addEventListener('click', closePlanModal);
+    document.getElementById('plan-next-btn').addEventListener('click', planNextStep);
+    document.getElementById('plan-prev-btn').addEventListener('click', planPrevStep);
+    document.getElementById('plan-create-btn').addEventListener('click', createPlan);
+    
+    document.querySelectorAll('.plan-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectPlanType(btn.dataset.type));
+    });
+    
+    renderPlans();
+    renderHabits();
+}
+
+async function renderHabits() {
+    const habits = await getHabits();
+    const records = await getHabitRecords();
+    const habitsList = document.getElementById('habits-list');
+    
+    if (habits.length === 0) {
+        habitsList.innerHTML = `
+            <div class="text-center py-20">
+                <i class="fas fa-star text-4xl text-light-brown mb-4"></i>
+                <p class="text-warm-brown">还没有习惯，添加一个吧</p>
+            </div>
+        `;
+        return;
+    }
+    
+    habitsList.innerHTML = habits.map(habit => {
+        const streak = calculateStreak(habit.id, records);
+        const calendarHtml = renderHabitCalendar(habit.id, records);
+        const reminderHtml = habit.reminder_enabled && habit.reminder_time ? 
+            `<div class="habit-reminder"><i class="fas fa-bell"></i> 每天${habit.reminder_time}提醒</div>` : '';
+        
+        return `
+            <div class="habit-card">
+                <div class="habit-header">
+                    <div class="habit-info">
+                        <div class="habit-icon" style="background:${habit.color}">${habit.icon}</div>
+                        <div>
+                            <div class="habit-name">${habit.name}</div>
+                            <div style="font-size:12px; color:var(--warm-brown);">目标：${habit.target_days}天/周</div>
+                        </div>
+                    </div>
+                    <div class="habit-progress-info">
+                        <div class="habit-progress-text">连续</div>
+                        <div class="habit-streak">${streak}</div>
+                    </div>
+                </div>
+                ${reminderHtml}
+                <div class="habit-calendar">
+                    ${calendarHtml}
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    document.querySelectorAll('.habit-day-box').forEach(box => {
+        box.addEventListener('click', async () => {
+            const habitId = parseInt(box.dataset.habitId);
+            const date = box.dataset.date;
+            await toggleHabitRecord(habitId, date);
+        });
+    });
+}
+
+function calculateStreak(habitId, records) {
+    const habitRecords = records
+        .filter(r => r.habit_id === habitId && r.completed)
+        .map(r => r.date)
+        .sort();
+    
+    if (habitRecords.length === 0) return 0;
+    
+    let streak = 0;
+    const today = new Date();
+    let checkDate = new Date(today);
+    
+    while (true) {
+        const dateStr = checkDate.toISOString().split('T')[0];
+        if (habitRecords.includes(dateStr)) {
+            streak++;
+            checkDate.setDate(checkDate.getDate() - 1);
+        } else {
+            break;
+        }
+    }
+    
+    return streak;
+}
+
+function renderHabitCalendar(habitId, records) {
+    const today = new Date();
+    const days = [];
+    
+    for (let i = 6; i >= 0; i--) {
+        const date = new Date(today);
+        date.setDate(date.getDate() - i);
+        const dateStr = date.toISOString().split('T')[0];
+        const isCompleted = records.some(r => r.habit_id === habitId && r.date === dateStr && r.completed);
+        const isToday = i === 0;
+        
+        days.push(`
+            <div class="habit-day-box ${isCompleted ? 'completed' : ''} ${isToday ? 'today' : ''}" 
+                 data-habit-id="${habitId}" data-date="${dateStr}">
+                ${date.getDate()}
+            </div>
+        `);
+    }
+    
+    return days.join('');
+}
+
+async function toggleHabitRecord(habitId, date) {
+    const records = await getHabitRecords();
+    const existing = records.find(r => r.habit_id === habitId && r.date === date);
+    
+    if (existing) {
+        existing.completed = !existing.completed;
+    } else {
+        records.push({ habit_id: habitId, date, completed: true });
+    }
+    
+    await saveHabitRecords(records);
+    await renderHabits();
+}
+
+function openHabitModal() {
+    document.getElementById('habit-modal').classList.add('active');
+    document.getElementById('habit-name').value = '';
+    document.getElementById('habit-target-days').value = 7;
+    document.getElementById('habit-reminder-time').value = '09:00';
+    document.getElementById('habit-reminder-time').style.opacity = '0.5';
+    document.getElementById('reminder-toggle').classList.remove('active');
+    document.querySelectorAll('.color-option').forEach(opt => opt.classList.remove('selected'));
+}
+
+function closeHabitModal() {
+    document.getElementById('habit-modal').classList.remove('active');
+}
+
+async function submitHabit() {
+    const name = document.getElementById('habit-name').value.trim();
+    const targetDays = parseInt(document.getElementById('habit-target-days').value);
+    const selectedColorBtn = document.querySelector('.color-option.selected');
+    const color = selectedColorBtn ? selectedColorBtn.dataset.color : '#FFB6C1';
+    const reminderTime = document.getElementById('habit-reminder-time').value;
+    const reminderEnabled = document.getElementById('reminder-toggle').classList.contains('active');
+    
+    if (!name) {
+        alert('请输入习惯名称');
+        return;
+    }
+    
+    const icons = ['🌟', '💪', '📚', '🏃', '🎯', '✨'];
+    const icon = icons[Math.floor(Math.random() * icons.length)];
+    
+    const newHabit = {
+        id: Date.now(),
+        name,
+        icon,
+        color,
+        target_days: targetDays || 7,
+        reminder_time: reminderEnabled ? reminderTime : '',
+        reminder_enabled: reminderEnabled
+    };
+    
+    const habits = await getHabits();
+    habits.push(newHabit);
+    await saveHabits(habits);
+    
+    closeHabitModal();
+    await renderHabits();
+}
+
+// 计划功能
+let currentPlanStep = 1;
+let selectedPlanType = '';
+let planData = {};
+
+function openPlanModal() {
+    currentPlanStep = 1;
+    selectedPlanType = '';
+    planData = {};
+    document.getElementById('plan-modal').classList.add('active');
+    updateWizardStep(1);
+}
+
+function closePlanModal() {
+    document.getElementById('plan-modal').classList.remove('active');
+}
+
+function updateWizardStep(step) {
+    currentPlanStep = step;
+    
+    document.querySelectorAll('.wizard-step').forEach(s => s.classList.remove('active'));
+    document.querySelector(`.wizard-step[data-step="${step}"]`).classList.add('active');
+    
+    document.querySelectorAll('.wizard-page').forEach(p => p.style.display = 'none');
+    document.getElementById(`wizard-page-${step}`).style.display = 'block';
+    
+    const prevBtn = document.getElementById('plan-prev-btn');
+    const nextBtn = document.getElementById('plan-next-btn');
+    const createBtn = document.getElementById('plan-create-btn');
+    
+    if (step === 1) {
+        prevBtn.style.display = 'none';
+        nextBtn.style.display = 'block';
+        createBtn.style.display = 'none';
+        document.querySelectorAll('.exam-field').forEach(f => f.style.display = 'none');
+        document.querySelectorAll('.hobby-field').forEach(f => f.style.display = 'none');
+    } else if (step === 2) {
+        prevBtn.style.display = 'block';
+        nextBtn.style.display = 'block';
+        createBtn.style.display = 'none';
+        if (selectedPlanType === 'exam') {
+            document.querySelectorAll('.exam-field').forEach(f => f.style.display = 'block');
+            document.querySelectorAll('.hobby-field').forEach(f => f.style.display = 'none');
+        } else {
+            document.querySelectorAll('.exam-field').forEach(f => f.style.display = 'none');
+            document.querySelectorAll('.hobby-field').forEach(f => f.style.display = 'block');
+        }
+    } else {
+        prevBtn.style.display = 'block';
+        nextBtn.style.display = 'none';
+        createBtn.style.display = 'block';
+        generatePlanPreview();
+    }
+}
+
+function selectPlanType(type) {
+    selectedPlanType = type;
+    document.querySelectorAll('.plan-type-btn').forEach(b => b.style.borderColor = '');
+    document.querySelector(`.plan-type-btn[data-type="${type}"]`).style.borderColor = 'var(--warm-brown)';
+}
+
+function planNextStep() {
+    if (currentPlanStep === 1) {
+        if (!selectedPlanType) {
+            alert('请选择计划类型');
+            return;
+        }
+        updateWizardStep(2);
+    } else if (currentPlanStep === 2) {
+        const name = document.getElementById('plan-name').value.trim();
+        if (!name) {
+            alert('请输入计划名称');
+            return;
+        }
+        
+        planData = {
+            name,
+            type: selectedPlanType,
+            dailyHours: parseFloat(document.getElementById('plan-daily-hours').value) || 2,
+            duration: parseInt(document.getElementById('plan-duration').value) || 8
+        };
+        
+        if (selectedPlanType === 'exam') {
+            planData.examDate = document.getElementById('plan-exam-date').value;
+            planData.subjects = document.getElementById('plan-subjects').value.split(',').map(s => s.trim()).filter(s => s);
+            if (!planData.examDate) {
+                alert('请选择考试日期');
+                return;
+            }
+            if (planData.subjects.length === 0) {
+                alert('请输入考试科目');
+                return;
+            }
+        } else {
+            planData.skill = document.getElementById('plan-skill').value.trim();
+            planData.level = document.getElementById('plan-level').value;
+            if (!planData.skill) {
+                alert('请输入目标技能');
+                return;
+            }
+        }
+        
+        updateWizardStep(3);
+    }
+}
+
+function planPrevStep() {
+    updateWizardStep(currentPlanStep - 1);
+}
+
+function generatePlanPreview() {
+    const content = document.getElementById('plan-preview-content');
+    let html = `
+        <div class="plan-preview-item">
+            <span class="label">计划名称</span>
+            <span class="value">${planData.name}</span>
+        </div>
+        <div class="plan-preview-item">
+            <span class="label">计划类型</span>
+            <span class="value">${planData.type === 'exam' ? '备考计划' : '培养爱好'}</span>
+        </div>
+        <div class="plan-preview-item">
+            <span class="label">每日学习时间</span>
+            <span class="value">${planData.dailyHours}小时</span>
+        </div>
+        <div class="plan-preview-item">
+            <span class="label">目标时长</span>
+            <span class="value">${planData.duration}周</span>
+        </div>
+    `;
+    
+    if (planData.type === 'exam') {
+        html += `
+            <div class="plan-preview-item">
+                <span class="label">考试日期</span>
+                <span class="value">${planData.examDate}</span>
+            </div>
+            <div class="plan-preview-item">
+                <span class="label">考试科目</span>
+                <span class="value">${planData.subjects.join('、')}</span>
+            </div>
+        `;
+    } else {
+        html += `
+            <div class="plan-preview-item">
+                <span class="label">目标技能</span>
+                <span class="value">${planData.skill}</span>
+            </div>
+            <div class="plan-preview-item">
+                <span class="label">当前水平</span>
+                <span class="value">${planData.level === 'beginner' ? '零基础' : planData.level === 'intermediate' ? '入门' : '进阶'}</span>
+            </div>
+        `;
+    }
+    
+    html += '<div class="plan-preview-milestones">';
+    html += '<h5>计划里程碑</h5>';
+    
+    const milestones = planData.type === 'exam' ? generateExamMilestones() : generateHobbyMilestones();
+    milestones.forEach((m, i) => {
+        html += `<div class="milestone-item">第${i + 1}周: ${m}</div>`;
+    });
+    
+    html += '</div>';
+    
+    content.innerHTML = html;
+}
+
+function generateExamMilestones() {
+    const milestones = [];
+    const weeks = planData.duration;
+    const subjects = planData.subjects;
+    
+    for (let i = 1; i <= weeks; i++) {
+        if (i <= Math.floor(weeks * 0.3)) {
+            milestones.push(`基础阶段：复习${subjects.join('、')}基础知识`);
+        } else if (i <= Math.floor(weeks * 0.7)) {
+            milestones.push(`强化阶段：专项练习与模拟测试`);
+        } else {
+            milestones.push(`冲刺阶段：综合复习与错题整理`);
+        }
+    }
+    
+    return milestones;
+}
+
+function generateHobbyMilestones() {
+    const milestones = [];
+    const weeks = planData.duration;
+    const skill = planData.skill;
+    
+    for (let i = 1; i <= weeks; i++) {
+        if (i <= Math.floor(weeks * 0.25)) {
+            milestones.push(`入门：学习${skill}基础概念与工具使用`);
+        } else if (i <= Math.floor(weeks * 0.5)) {
+            milestones.push(`练习：基础技能训练与简单作品创作`);
+        } else if (i <= Math.floor(weeks * 0.75)) {
+            milestones.push(`进阶：深入学习技巧与完整作品制作`);
+        } else {
+            milestones.push(`巩固：综合练习与作品展示`);
+        }
+    }
+    
+    return milestones;
+}
+
+async function createPlan() {
+    const plan = {
+        id: Date.now(),
+        ...planData,
+        startDate: new Date().toISOString().split('T')[0],
+        endDate: calculateEndDate(planData.duration),
+        status: 'in_progress',
+        progress: 0,
+        generatedHabits: [],
+        generatedTasks: [],
+        milestones: planData.type === 'exam' ? generateExamMilestones() : generateHobbyMilestones(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+    };
+    
+    const plans = await getPlans();
+    plans.push(plan);
+    await savePlans(plans);
+    
+    await generatePlanHabits(plan);
+    await generatePlanTasks(plan);
+    
+    closePlanModal();
+    await renderPlans();
+    await renderHabits();
+    const tasks = await getTasks();
+    renderTaskList(tasks);
+}
+
+function calculateEndDate(weeks) {
+    const date = new Date();
+    date.setDate(date.getDate() + weeks * 7);
+    return date.toISOString().split('T')[0];
+}
+
+async function generatePlanHabits(plan) {
+    const habits = await getHabits();
+    const habitName = plan.type === 'exam' ? '备考学习' : `练习${plan.skill}`;
+    
+    const habit = {
+        id: Date.now(),
+        name: habitName,
+        icon: plan.type === 'exam' ? '📚' : '🎯',
+        color: plan.type === 'exam' ? '#3B82F6' : '#EC4899',
+        target_days: plan.duration * 7,
+        reminder_time: '',
+        reminder_enabled: false
+    };
+    
+    habits.push(habit);
+    await saveHabits(habits);
+    
+    plan.generatedHabits.push(habit.id);
+    const plans = await getPlans();
+    const idx = plans.findIndex(p => p.id === plan.id);
+    if (idx !== -1) {
+        plans[idx] = plan;
+        await savePlans(plans);
+    }
+}
+
+async function generatePlanTasks(plan) {
+    const tasks = await getTasks();
+    const tags = await getTags();
+    let studyTag = tags.find(t => t.name === '学习');
+    if (!studyTag) {
+        studyTag = { id: Date.now(), name: '学习', color: '#87CEEB' };
+        tags.push(studyTag);
+        await saveTags(tags);
+    }
+    
+    const baseDate = new Date();
+    
+    for (let i = 0; i < plan.duration; i++) {
+        const date = new Date(baseDate);
+        date.setDate(date.getDate() + i * 7);
+        
+        const task = {
+            id: Date.now() + i,
+            title: `${plan.name} - 第${i + 1}周计划`,
+            description: plan.milestones[i] || '按计划学习',
+            due_date: date.toISOString().split('T')[0],
+            priority: 'high',
+            completed: false,
+            tags: [studyTag],
+            createdAt: new Date().toISOString()
+        };
+        
+        tasks.push(task);
+    }
+    
+    await saveTasks(tasks);
+    
+    plan.generatedTasks = tasks.slice(-plan.duration).map(t => t.id);
+    const plans = await getPlans();
+    const idx = plans.findIndex(p => p.id === plan.id);
+    if (idx !== -1) {
+        plans[idx] = plan;
+        await savePlans(plans);
+    }
+}
+
+async function getPlans() {
+    if (useSupabase() && currentUser) {
+        return await DB.plans.getAll(parseInt(currentUser.id));
+    }
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.PLANS) || '[]');
+}
+
+async function savePlans(plans) {
+    if (useSupabase() && currentUser) {
+        return true;
+    }
+    localStorage.setItem(STORAGE_KEYS.PLANS, JSON.stringify(plans));
+}
+
+async function renderPlans() {
+    const plans = await getPlans();
+    const container = document.getElementById('plans-list');
+    
+    if (plans.length === 0) {
+        container.innerHTML = '';
+        return;
+    }
+    
+    let html = '';
+    plans.forEach(plan => {
+        const startDate = new Date(plan.startDate);
+        const endDate = new Date(plan.endDate);
+        const today = new Date();
+        const totalDays = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
+        const elapsedDays = Math.max(0, Math.floor((today - startDate) / (1000 * 60 * 60 * 24)));
+        const progress = Math.min(100, Math.round((elapsedDays / totalDays) * 100));
+        
+        let statusClass = 'in-progress';
+        let statusText = '进行中';
+        if (progress >= 100) {
+            statusClass = 'completed';
+            statusText = '已完成';
+        } else if (today > endDate) {
+            statusClass = 'expired';
+            statusText = '已过期';
+        }
+        
+        html += `
+            <div class="plan-card">
+                <div class="plan-header">
+                    <div class="plan-title">
+                        <i class="fas ${plan.type === 'exam' ? 'fa-graduation-cap' : 'fa-palette'}"></i>
+                        ${plan.name}
+                    </div>
+                    <span class="plan-status ${statusClass}">${statusText}</span>
+                </div>
+                <div class="plan-info">
+                    <span><i class="fas fa-calendar"></i> ${formatDate(plan.startDate)} - ${formatDate(plan.endDate)}</span>
+                    <span><i class="fas fa-clock"></i> ${plan.dailyHours}小时/天</span>
+                </div>
+                <div class="plan-progress">
+                    <div class="plan-progress-bar">
+                        <div class="plan-progress-fill" style="width: ${progress}%"></div>
+                    </div>
+                    <div class="plan-progress-text">进度: ${progress}% (${elapsedDays}/${totalDays}天)</div>
+                </div>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+}
+
+function formatDate(dateStr) {
+    const date = new Date(dateStr);
+    return `${date.getMonth() + 1}月${date.getDate()}日`;
+}
+
+// 备忘录页面设置
+function setupNotesPage() {
+    document.getElementById('add-note-btn').addEventListener('click', openNoteModal);
+    document.getElementById('close-note-modal').addEventListener('click', closeNoteModal);
+    document.getElementById('submit-note').addEventListener('click', submitNote);
+    
+    document.getElementById('note-pin-btn').addEventListener('click', function() {
+        this.classList.toggle('active');
+    });
+    
+    const filterBtns = document.querySelectorAll('.notes-filter-btn');
+    filterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            filterBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderNotes(btn.dataset.filter);
+        });
+    });
+    
+    renderNotes('all');
+}
+
+async function renderNotes(filter = 'all') {
+    const notes = await getNotes();
+    
+    let filteredNotes = notes;
+    if (filter === 'pinned') {
+        filteredNotes = notes.filter(n => n.pinned);
+    }
+    
+    filteredNotes.sort((a, b) => {
+        if (a.pinned && !b.pinned) return -1;
+        if (!a.pinned && b.pinned) return 1;
+        return new Date(b.updated_at) - new Date(a.updated_at);
+    });
+    
+    const notesGrid = document.getElementById('notes-grid');
+    
+    if (filteredNotes.length === 0) {
+        notesGrid.innerHTML = `
+            <div class="text-center py-20" style="grid-column: 1/-1;">
+                <i class="fas fa-sticky-note text-4xl text-light-brown mb-4"></i>
+                <p class="text-warm-brown">还没有备忘录</p>
+            </div>
+        `;
+        return;
+    }
+    
+    notesGrid.innerHTML = filteredNotes.map(note => {
+        const date = new Date(note.updated_at);
+        const formattedDate = `${date.getMonth() + 1}/${date.getDate()}`;
+        
+        return `
+            <div class="note-card ${note.pinned ? 'pinned' : ''}" 
+                 style="background:${note.color || '#FFFFFF'};"
+                 onclick="openNoteModal(${note.id})">
+                <div class="note-title">${note.title}</div>
+                <div class="note-content-preview">${note.content || ''}</div>
+                <div class="note-meta">
+                    <span>${note.category || '默认'}</span>
+                    <span>${formattedDate}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+let editingNoteId = null;
+
+function openNoteModal(noteId = null) {
+    editingNoteId = noteId;
+    const modal = document.getElementById('note-modal');
+    const title = document.getElementById('note-title');
+    const content = document.getElementById('note-content');
+    const pinBtn = document.getElementById('note-pin-btn');
+    
+    modal.classList.add('active');
+    
+    if (noteId) {
+        const notes = JSON.parse(localStorage.getItem(STORAGE_KEYS.NOTES) || '[]');
+        const note = notes.find(n => n.id === noteId);
+        if (note) {
+            title.value = note.title;
+            content.value = note.content || '';
+            pinBtn.classList.toggle('active', note.pinned);
+        }
+    } else {
+        title.value = '';
+        content.value = '';
+        pinBtn.classList.remove('active');
+    }
+}
+
+function closeNoteModal() {
+    document.getElementById('note-modal').classList.remove('active');
+    editingNoteId = null;
+}
+
+async function submitNote() {
+    const title = document.getElementById('note-title').value.trim();
+    const content = document.getElementById('note-content').value.trim();
+    const pinned = document.getElementById('note-pin-btn').classList.contains('active');
+    
+    if (!title) {
+        alert('请输入标题');
+        return;
+    }
+    
+    const notes = await getNotes();
+    const now = new Date().toISOString();
+    
+    if (editingNoteId) {
+        const index = notes.findIndex(n => n.id === editingNoteId);
+        if (index !== -1) {
+            notes[index] = {
+                ...notes[index],
+                title,
+                content,
+                pinned,
+                updated_at: now
+            };
+        }
+    } else {
+        const colors = ['#FFFFFF', '#FEF3C7', '#DBEAFE', '#D1FAE5', '#FCE7F3', '#E0E7FF'];
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        
+        notes.push({
+            id: Date.now(),
+            title,
+            content,
+            category: 'default',
+            pinned,
+            color,
+            created_at: now,
+            updated_at: now
+        });
+    }
+    
+    await saveNotes(notes);
+    closeNoteModal();
+    
+    const activeFilter = document.querySelector('.notes-filter-btn.active');
+    await renderNotes(activeFilter ? activeFilter.dataset.filter : 'all');
+}
+
 // 页面加载完成后初始化
 document.addEventListener('DOMContentLoaded', async () => {
-    // 设置登录功能
     setupLogin();
-    
-    // 设置注册功能
     setupRegister();
-    
-    // 设置用户菜单
     setupUserMenu();
     
-    // 检查登录状态
     const isLoggedIn = checkLogin();
     
     if (isLoggedIn) {
-        // 已登录，初始化主页面功能
         await initData();
+        await initNewFeaturesData();
         setupNavigation();
         setupTaskPage();
         setupCalendar();
         setupStatsPage();
         setupMoodPage();
+        setupHabitPage();
+        setupNotesPage();
+        setupSearch();
         await scheduleReminders();
     }
 });

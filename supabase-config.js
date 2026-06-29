@@ -263,8 +263,6 @@ const DB = {
         async create(moodData) {
             console.log('=== REST API: 创建心情记录 ===');
             console.log('心情数据:', JSON.stringify(moodData));
-            console.log('user_id 类型:', typeof moodData.user_id);
-            console.log('API URL:', `${SUPABASE_CONFIG.url}/rest/v1/moods`);
             
             try {
                 const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/moods`, {
@@ -277,28 +275,16 @@ const DB = {
                     body: JSON.stringify(moodData)
                 });
                 
-                console.log('HTTP 状态码:', response.status);
-                console.log('HTTP 状态文本:', response.statusText);
-                
                 if (!response.ok) {
                     const errorText = await response.text();
-                    console.error('========== 创建心情记录失败 ==========');
-                    console.error('HTTP 状态码:', response.status);
-                    console.error('错误响应:', errorText);
-                    console.error('用户ID:', moodData.user_id);
-                    console.error('用户ID类型:', typeof moodData.user_id);
-                    console.error('=======================================');
+                    console.error('创建心情记录失败:', errorText);
                     return null;
                 }
                 
                 const data = await response.json();
-                console.log('心情记录创建成功:', JSON.stringify(data));
                 return data;
             } catch (e) {
-                console.error('========== 创建心情记录异常 ==========');
-                console.error('异常类型:', e.name);
-                console.error('异常消息:', e.message);
-                console.error('=======================================');
+                console.error('创建心情记录异常:', e.message);
                 return null;
             }
         },
@@ -354,6 +340,526 @@ const DB = {
                 return true;
             } catch (e) {
                 console.error('删除心情记录异常:', e.message);
+                return false;
+            }
+        }
+    },
+    
+    // 标签相关操作
+    tags: {
+        async getAll(userId) {
+            try {
+                const response = await fetch(
+                    `${SUPABASE_CONFIG.url}/rest/v1/tags?user_id=eq.${userId}&order=name.asc`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            'apikey': SUPABASE_CONFIG.key,
+                            'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                        }
+                    }
+                );
+                
+                if (!response.ok) {
+                    console.error('获取标签失败');
+                    return [];
+                }
+                
+                const data = await response.json();
+                return data || [];
+            } catch (e) {
+                console.error('获取标签异常:', e.message);
+                return [];
+            }
+        },
+        
+        async create(tagData) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/tags`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    },
+                    body: JSON.stringify(tagData)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('创建标签失败:', errorText);
+                    return null;
+                }
+                
+                const data = await response.json();
+                return data;
+            } catch (e) {
+                console.error('创建标签异常:', e.message);
+                return null;
+            }
+        },
+        
+        async update(id, updates) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/tags?id=eq.${id}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    },
+                    body: JSON.stringify(updates)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('更新标签失败:', errorText);
+                    return null;
+                }
+                
+                const data = await response.json();
+                return data && data.length > 0 ? data[0] : null;
+            } catch (e) {
+                console.error('更新标签异常:', e.message);
+                return null;
+            }
+        },
+        
+        async delete(id) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/tags?id=eq.${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    }
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('删除标签失败:', errorText);
+                    return false;
+                }
+                
+                return true;
+            } catch (e) {
+                console.error('删除标签异常:', e.message);
+                return false;
+            }
+        }
+    },
+    
+    // 习惯相关操作
+    habits: {
+        async getAll(userId) {
+            try {
+                const response = await fetch(
+                    `${SUPABASE_CONFIG.url}/rest/v1/habits?user_id=eq.${userId}&order=created_at.desc`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            'apikey': SUPABASE_CONFIG.key,
+                            'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                        }
+                    }
+                );
+                
+                if (!response.ok) {
+                    console.error('获取习惯失败');
+                    return [];
+                }
+                
+                const data = await response.json();
+                return data || [];
+            } catch (e) {
+                console.error('获取习惯异常:', e.message);
+                return [];
+            }
+        },
+        
+        async create(habitData) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/habits`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    },
+                    body: JSON.stringify(habitData)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('创建习惯失败:', errorText);
+                    return null;
+                }
+                
+                const data = await response.json();
+                return data;
+            } catch (e) {
+                console.error('创建习惯异常:', e.message);
+                return null;
+            }
+        },
+        
+        async update(id, updates) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/habits?id=eq.${id}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    },
+                    body: JSON.stringify(updates)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('更新习惯失败:', errorText);
+                    return null;
+                }
+                
+                const data = await response.json();
+                return data && data.length > 0 ? data[0] : null;
+            } catch (e) {
+                console.error('更新习惯异常:', e.message);
+                return null;
+            }
+        },
+        
+        async delete(id) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/habits?id=eq.${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    }
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('删除习惯失败:', errorText);
+                    return false;
+                }
+                
+                return true;
+            } catch (e) {
+                console.error('删除习惯异常:', e.message);
+                return false;
+            }
+        }
+    },
+    
+    // 习惯打卡记录相关操作
+    habitRecords: {
+        async getAll(userId) {
+            try {
+                const response = await fetch(
+                    `${SUPABASE_CONFIG.url}/rest/v1/habit_records?user_id=eq.${userId}&order=date.desc`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            'apikey': SUPABASE_CONFIG.key,
+                            'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                        }
+                    }
+                );
+                
+                if (!response.ok) {
+                    console.error('获取习惯打卡记录失败');
+                    return [];
+                }
+                
+                const data = await response.json();
+                return data || [];
+            } catch (e) {
+                console.error('获取习惯打卡记录异常:', e.message);
+                return [];
+            }
+        },
+        
+        async create(recordData) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/habit_records`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    },
+                    body: JSON.stringify(recordData)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('创建习惯打卡记录失败:', errorText);
+                    return null;
+                }
+                
+                const data = await response.json();
+                return data;
+            } catch (e) {
+                console.error('创建习惯打卡记录异常:', e.message);
+                return null;
+            }
+        },
+        
+        async update(id, updates) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/habit_records?id=eq.${id}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    },
+                    body: JSON.stringify(updates)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('更新习惯打卡记录失败:', errorText);
+                    return null;
+                }
+                
+                const data = await response.json();
+                return data && data.length > 0 ? data[0] : null;
+            } catch (e) {
+                console.error('更新习惯打卡记录异常:', e.message);
+                return null;
+            }
+        },
+        
+        async delete(id) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/habit_records?id=eq.${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    }
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('删除习惯打卡记录失败:', errorText);
+                    return false;
+                }
+                
+                return true;
+            } catch (e) {
+                console.error('删除习惯打卡记录异常:', e.message);
+                return false;
+            }
+        }
+    },
+    
+    // 备忘录相关操作
+    notes: {
+        async getAll(userId) {
+            try {
+                const response = await fetch(
+                    `${SUPABASE_CONFIG.url}/rest/v1/notes?user_id=eq.${userId}&order=updated_at.desc`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            'apikey': SUPABASE_CONFIG.key,
+                            'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                        }
+                    }
+                );
+                
+                if (!response.ok) {
+                    console.error('获取备忘录失败');
+                    return [];
+                }
+                
+                const data = await response.json();
+                return data || [];
+            } catch (e) {
+                console.error('获取备忘录异常:', e.message);
+                return [];
+            }
+        },
+        
+        async create(noteData) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/notes`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    },
+                    body: JSON.stringify(noteData)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('创建备忘录失败:', errorText);
+                    return null;
+                }
+                
+                const data = await response.json();
+                return data;
+            } catch (e) {
+                console.error('创建备忘录异常:', e.message);
+                return null;
+            }
+        },
+        
+        async update(id, updates) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/notes?id=eq.${id}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    },
+                    body: JSON.stringify(updates)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('更新备忘录失败:', errorText);
+                    return null;
+                }
+                
+                const data = await response.json();
+                return data && data.length > 0 ? data[0] : null;
+            } catch (e) {
+                console.error('更新备忘录异常:', e.message);
+                return null;
+            }
+        },
+        
+        async delete(id) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/notes?id=eq.${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    }
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('删除备忘录失败:', errorText);
+                    return false;
+                }
+                
+                return true;
+            } catch (e) {
+                console.error('删除备忘录异常:', e.message);
+                return false;
+            }
+        }
+    },
+    
+    // 计划相关操作
+    plans: {
+        async getAll(userId) {
+            try {
+                const response = await fetch(
+                    `${SUPABASE_CONFIG.url}/rest/v1/plans?user_id=eq.${userId}&order=created_at.desc`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            'apikey': SUPABASE_CONFIG.key,
+                            'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                        }
+                    }
+                );
+                
+                if (!response.ok) {
+                    console.error('获取计划失败');
+                    return [];
+                }
+                
+                const data = await response.json();
+                return data || [];
+            } catch (e) {
+                console.error('获取计划异常:', e.message);
+                return [];
+            }
+        },
+        
+        async create(planData) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/plans`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    },
+                    body: JSON.stringify(planData)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('创建计划失败:', errorText);
+                    return null;
+                }
+                
+                const data = await response.json();
+                return data;
+            } catch (e) {
+                console.error('创建计划异常:', e.message);
+                return null;
+            }
+        },
+        
+        async update(id, updates) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/plans?id=eq.${id}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    },
+                    body: JSON.stringify(updates)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('更新计划失败:', errorText);
+                    return null;
+                }
+                
+                const data = await response.json();
+                return data && data.length > 0 ? data[0] : null;
+            } catch (e) {
+                console.error('更新计划异常:', e.message);
+                return null;
+            }
+        },
+        
+        async delete(id) {
+            try {
+                const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/plans?id=eq.${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'apikey': SUPABASE_CONFIG.key,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
+                    }
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('删除计划失败:', errorText);
+                    return false;
+                }
+                
+                return true;
+            } catch (e) {
+                console.error('删除计划异常:', e.message);
                 return false;
             }
         }
